@@ -2,10 +2,8 @@ import {
   CpcbCalculationResult,
   CpcbCategory,
   PollutantKey,
-  PollutantReading,
 } from './types';
 import {
-  CPCB_CATEGORIES,
   POLLUTANT_BREAKPOINTS,
   POLLUTANT_METADATA,
 } from './constants';
@@ -13,6 +11,8 @@ import {
 /**
  * Calculates the CPCB Sub-Index for an individual pollutant concentration.
  * Formula: I = I_low + ((I_high - I_low) / (B_high - B_low)) * (C - B_low)
+ * 
+ * Rounding: CPCB NAQI methodology rounds sub-indices to the nearest integer.
  */
 export function calculateSubIndex(
   pollutant: PollutantKey,
@@ -67,12 +67,16 @@ export function getCategoryFromAqi(aqi: number): CpcbCategory {
 /**
  * Calculates overall Indian CPCB National Air Quality Index (NAQI).
  * 
- * Strict CPCB Rules:
+ * Strict CPCB 2014 Methodology Rules:
  * 1. Overall AQI requires at least 3 monitored pollutants.
- * 2. At least one must be a particulate matter indicator (PM2.5 or PM10).
+ * 2. At least one of the three must be a particulate matter indicator (PM2.5 or PM10).
  * 3. Overall AQI = max(all sub-indices).
- * 4. The pollutant giving the maximum sub-index is the Prominent Pollutant.
- * 5. If minimum criteria are not met, a provisional particulate index is provided with clear limitation note.
+ * 4. The pollutant yielding the maximum sub-index is designated the Prominent Pollutant.
+ * 5. CRITICAL AUDIT RULE: If minimum criteria are not met, DO NOT publish an official CPCB AQI.
+ *    In such cases, `aqi` and `category` MUST be null. Individual valid sub-indices are preserved
+ *    and a provisional highest sub-index is provided with explicit limitations.
+ * 6. Averaging Period Requirement: Official CPCB sub-indices require a minimum of 16 hours of
+ *    monitoring data out of 24 hours. Real-time/hourly readings represent real-time proxies.
  */
 export function calculateCpcbAqi(
   pollutants: Partial<Record<PollutantKey, number>>
@@ -117,20 +121,27 @@ export function calculateCpcbAqi(
   const meetsOfficialCriteria = validPollutantCount >= 3 && hasParticulate;
 
   let criteriaExplanation = '';
-  if (meetsOfficialCriteria) {
-    criteriaExplanation = `Officially compliant with CPCB NAQI standard (${validPollutantCount} monitored pollutants including particulate matter).`;
-  } else if (!hasParticulate) {
-    criteriaExplanation = `Caution: Neither PM2.5 nor PM10 data is available. CPCB guidelines require particulate matter for an official NAQI.`;
+  if (validPollutantCount === 0) {
+    criteriaExplanation = 'No valid pollutant measurements available. Official CPCB NAQI cannot be calculated.';
+  } else if (!meetsOfficialCriteria) {
+    if (!hasParticulate) {
+      criteriaExplanation =
+        'Official Indian CPCB NAQI cannot be published: CPCB guidelines strictly require particulate matter monitoring (PM2.5 or PM10). Showing individual pollutant sub-indices only.';
+    } else {
+      criteriaExplanation = `Official Indian CPCB NAQI cannot be published: CPCB guidelines strictly require at least 3 monitored pollutants with minimum 1 particulate indicator (PM2.5/PM10). Only ${validPollutantCount} pollutant(s) available. Showing individual pollutant sub-indices only.`;
+    }
   } else {
-    criteriaExplanation = `Provisional Sub-Index: Only ${validPollutantCount} pollutant(s) available. Official CPCB NAQI requires at least 3 pollutants including PM2.5 or PM10.`;
+    criteriaExplanation = `Officially compliant with CPCB NAQI standard (${validPollutantCount} monitored pollutants including particulate matter). Note: Real-time calculation uses hourly concentration as a proxy for the official 24-hr/8-hr averaging standard.`;
   }
 
-  const finalAqi = maxSubIndex >= 0 ? maxSubIndex : 0;
-  const category = getCategoryFromAqi(finalAqi);
+  const provisionalAqi = maxSubIndex >= 0 ? maxSubIndex : null;
+  const provisionalCategory = provisionalAqi !== null ? getCategoryFromAqi(provisionalAqi) : null;
 
   return {
-    aqi: finalAqi,
-    category,
+    aqi: meetsOfficialCriteria ? maxSubIndex : null,
+    category: meetsOfficialCriteria && maxSubIndex >= 0 ? getCategoryFromAqi(maxSubIndex) : null,
+    provisionalAqi,
+    provisionalCategory,
     prominentPollutant: prominentKey
       ? {
           key: prominentKey,

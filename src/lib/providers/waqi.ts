@@ -48,7 +48,7 @@ export class WaqiProvider implements IAirQualityProvider {
     const rawPm10 = iaqi.pm10?.v;
     const rawNo2 = iaqi.no2?.v;
     const rawSo2 = iaqi.so2?.v;
-    const rawCo = iaqi.co?.v; // note: WAQI iaqi.co is typically in mg/m³ or sub-index depending on station
+    const rawCo = iaqi.co?.v; // note: WAQI iaqi.co is typically in mg/m³
     const rawO3 = iaqi.o3?.v;
 
     // Calculate Indian CPCB NAQI
@@ -75,9 +75,11 @@ export class WaqiProvider implements IAirQualityProvider {
         key,
         name: meta.name,
         formula: meta.formula,
-        concentration: Math.round(concentration * 10) / 10,
+        concentration:
+          unit === 'mg/m³' ? Math.round(concentration * 100) / 100 : Math.round(concentration * 10) / 10,
         unit,
         averagingPeriod: meta.averagingPeriod,
+        averagingNote: 'Continuous ground monitor telemetry stream.',
         subIndex: sub ? sub.subIndex : null,
         category: sub ? sub.category : null,
         healthImpact: sub ? CPCB_CATEGORIES[sub.category].healthStatement : 'No sub-index available.',
@@ -98,15 +100,17 @@ export class WaqiProvider implements IAirQualityProvider {
     const freshness = evaluateFreshness(observationIso, retrievalTime);
 
     return {
-      id: `waqi-${data.idx || Date.now()}`,
+      id: `cpcb-ground-${data.idx || Date.now()}`,
       provider: this.displayName,
       providerWebsite: this.website,
-      stationName: data.city?.name || locationName || 'CPCB Ground Station',
+      dataType: 'ground-station-observation',
+      stationName: data.city?.name || 'CPCB Ground Station Sensor',
       locationName: locationName || data.city?.name || 'Local Area',
       coordinates: {
         latitude: data.city?.geo ? data.city.geo[0] : lat,
         longitude: data.city?.geo ? data.city.geo[1] : lon,
       },
+      spatialLimitation: 'Point measurement from physical in-situ monitoring station; reflects local microclimate.',
       observationTime: observationIso,
       retrievalTime,
       freshnessStatus: freshness.status,

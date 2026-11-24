@@ -15,6 +15,8 @@ import {
   Thermometer,
   Droplets,
   Wind,
+  Layers,
+  MapPin,
 } from 'lucide-react';
 
 interface AqiHeroCardProps {
@@ -33,21 +35,28 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
   t,
 }) => {
   const cpcb = data.calculatedAqi;
-  const categoryMeta = CPCB_CATEGORIES[cpcb.category];
+  const isOfficial = cpcb.meetsOfficialCriteria && cpcb.aqi !== null;
+  const displayAqi = isOfficial ? cpcb.aqi : cpcb.provisionalAqi;
+  const activeCategory = isOfficial ? cpcb.category : cpcb.provisionalCategory;
+  const categoryMeta = activeCategory ? CPCB_CATEGORIES[activeCategory] : CPCB_CATEGORIES.Moderate;
 
   const formatIST = (isoString: string) => {
     try {
       const date = new Date(isoString);
-      return date.toLocaleTimeString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }) + ', ' + date.toLocaleDateString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: 'numeric',
-        month: 'short',
-      });
+      return (
+        date.toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        }) +
+        ', ' +
+        date.toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: 'numeric',
+          month: 'short',
+        })
+      );
     } catch {
       return isoString;
     }
@@ -64,15 +73,40 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
     }
   };
 
+  const getDataTypeBadge = () => {
+    if (data.dataType === 'ground-station-observation') {
+      return {
+        label: 'In-Situ Ground Station (CPCB Network)',
+        badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+      };
+    }
+    return {
+      label: 'Model Atmospheric Reanalysis (Copernicus CAMS)',
+      badgeClass: 'bg-blue-50 text-blue-900 border-blue-300',
+    };
+  };
+
+  const dtBadge = getDataTypeBadge();
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      {/* Top Header: Location, Provider & Refresh */}
+      {/* Top Header: Location, Data Type, Freshness & Refresh */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900">{data.locationName}</h1>
+
+            {/* Data Type Origin Badge */}
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getFreshnessColor(
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${dtBadge.badgeClass}`}
+            >
+              <Layers className="w-3 h-3 shrink-0" />
+              {dtBadge.label}
+            </span>
+
+            {/* Freshness Badge */}
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getFreshnessColor(
                 data.freshnessStatus
               )}`}
               title={data.freshnessNote}
@@ -87,8 +121,9 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
                 : t.aqi.freshnessStale}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Station: <strong className="text-slate-700">{data.stationName}</strong>
+          <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+            <span>Target Identifier: <strong className="text-slate-700">{data.stationName}</strong></span>
           </p>
         </div>
 
@@ -108,23 +143,26 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
         {/* Left Column: Big AQI Number & Category */}
         <div className="lg:col-span-5 flex flex-col items-center sm:items-start">
           <div className="text-xs uppercase font-bold text-slate-500 tracking-wider mb-1">
-            {t.aqi.cpcbAqi}
+            {isOfficial ? t.aqi.cpcbAqi : 'Provisional Particulate Sub-Index'}
           </div>
+
           <div className="flex items-baseline gap-3">
             <div
               className="text-6xl font-black tracking-tight"
               style={{ color: categoryMeta.color }}
             >
-              {cpcb.aqi}
+              {displayAqi ?? 'N/A'}
             </div>
             <div className="flex flex-col">
               <span
                 className="text-sm font-extrabold uppercase px-2.5 py-1 rounded-md text-white shadow-xs"
                 style={{ backgroundColor: categoryMeta.color }}
               >
-                {lang === 'hi' ? categoryMeta.labelHi : categoryMeta.label}
+                {activeCategory ? (lang === 'hi' ? categoryMeta.labelHi : categoryMeta.label) : 'N/A'}
               </span>
-              <span className="text-[11px] text-slate-500 mt-1">Scale: 0 – 500</span>
+              <span className="text-[11px] text-slate-500 mt-1">
+                {isOfficial ? 'CPCB NAQI (0 – 500)' : 'Sub-Index Proxy'}
+              </span>
             </div>
           </div>
 
@@ -139,17 +177,17 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
             </div>
           )}
 
-          {/* Compliance Status */}
-          <div className="mt-2 text-[11px] text-slate-500">
-            {cpcb.meetsOfficialCriteria ? (
-              <span className="text-emerald-700 flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {cpcb.criteriaExplanation}
+          {/* Compliance Status & Explanation */}
+          <div className="mt-2 text-[11px]">
+            {isOfficial ? (
+              <span className="text-emerald-700 flex items-start gap-1 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>{cpcb.criteriaExplanation}</span>
               </span>
             ) : (
-              <span className="text-amber-700 flex items-center gap-1 font-medium">
-                <AlertCircle className="w-3.5 h-3.5" />
-                {cpcb.criteriaExplanation}
+              <span className="text-amber-800 flex items-start gap-1 font-medium bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />
+                <span>{cpcb.criteriaExplanation}</span>
               </span>
             )}
           </div>
@@ -166,6 +204,16 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
               {lang === 'hi' ? categoryMeta.healthStatementHi : categoryMeta.healthStatement}
             </p>
           </div>
+
+          {/* Spatial Limitation Disclosure */}
+          {data.spatialLimitation && (
+            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+              <span>
+                <strong>Spatial Specification:</strong> {data.spatialLimitation}
+              </span>
+            </div>
+          )}
 
           {/* Weather Parameters (if available) */}
           {data.weather && (
@@ -213,7 +261,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
               <Database className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
               <div>
                 <div>
-                  Source: <strong className="text-slate-700">{data.provider}</strong>
+                  Provider: <strong className="text-slate-700">{data.provider}</strong>
                 </div>
                 {data.providerWebsite && (
                   <a
@@ -222,7 +270,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
                     rel="noopener noreferrer"
                     className="text-[11px] text-emerald-600 hover:underline flex items-center gap-0.5"
                   >
-                    Provider Docs <ExternalLink className="w-2.5 h-2.5" />
+                    Documentation <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 )}
               </div>

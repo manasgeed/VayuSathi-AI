@@ -17,8 +17,9 @@ export interface DailyHouseholdPlan {
   generatedAt: string;
   householdName: string;
   locationName: string;
-  cpcbAqi: number;
+  cpcbAqi: number | null;
   cpcbCategory: string;
+  isOfficialAqi: boolean;
   items: {
     morning: ActionPlanItem[];
     afternoon: ActionPlanItem[];

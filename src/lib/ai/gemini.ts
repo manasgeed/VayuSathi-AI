@@ -13,12 +13,13 @@ export async function askVayuSathiAssistant(params: {
   const { query, aqData, profile } = params;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
-  // If no API key configured, use deterministic expert engine
+  // If no API key configured, use high-precision deterministic expert engine
   if (!apiKey) {
     return generateDeterministicAiResponse(query, aqData, profile);
   }
 
-  const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+  // Use environment-configured model or modern supported default
+  const modelName = process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash';
 
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -31,7 +32,7 @@ export async function askVayuSathiAssistant(params: {
       },
     });
 
-    const prompt = buildContextualUserPrompt(query, aqData, profile);
+    const prompt = buildContextualUserPrompt(query, aqData, profile, modelName);
     const result = await model.generateContent(prompt);
     const responseText = result.response.text();
 
@@ -53,7 +54,7 @@ export async function askVayuSathiAssistant(params: {
       return generateDeterministicAiResponse(query, aqData, profile);
     }
   } catch (err: any) {
-    console.error('Gemini API invocation error, using deterministic fallback:', err.message || err);
+    console.error(`Gemini API invocation error for model '${modelName}', using deterministic fallback:`, err.message || err);
     return generateDeterministicAiResponse(query, aqData, profile);
   }
 }

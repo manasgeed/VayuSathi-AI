@@ -7,17 +7,20 @@ import { AirQualityData } from '../../aqi/types';
 describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
   const mockAqData: AirQualityData = {
     id: 'test-delhi-anand',
-    provider: 'Open-Meteo Atmospheric / CPCB',
-    stationName: 'Anand Vihar Station',
+    provider: 'CPCB Ground Station Network',
+    dataType: 'ground-station-observation',
+    stationName: 'Anand Vihar CPCB Continuous Station',
     locationName: 'Delhi (Anand Vihar)',
     coordinates: { latitude: 28.65, longitude: 77.31 },
     observationTime: '2026-11-24T12:00:00Z',
     retrievalTime: '2026-11-24T12:02:00Z',
     freshnessStatus: 'fresh',
-    freshnessNote: 'Live reading observed 2 mins ago',
+    freshnessNote: 'Live in-situ monitoring reading',
     calculatedAqi: {
       aqi: 285,
       category: 'Poor',
+      provisionalAqi: 285,
+      provisionalCategory: 'Poor',
       prominentPollutant: { key: 'pm25', name: 'Fine Particulate Matter (PM2.5)', subIndex: 285 },
       subIndices: { pm25: 285, pm10: 190, no2: 50, so2: 20, co: 40, o3: 30, nh3: null },
       meetsOfficialCriteria: true,

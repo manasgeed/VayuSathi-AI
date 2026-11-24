@@ -11,7 +11,6 @@ import {
   DoorClosed,
   AlertOctagon,
   Sparkles,
-  Info,
   CheckCircle2,
   Clock,
   Layers,
@@ -35,7 +34,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
   });
 
   const cadrResult = calculateRoomCadr(dimensions);
-  const outdoorAqi = aqData.calculatedAqi.aqi;
+  const outdoorAqi = aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 100;
 
   // Window opening decision based on live outdoor AQI
   const getWindowAdvice = () => {
@@ -267,8 +266,8 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               {t.indoor.windowGuidance}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Real-time ventilation decisions grounded in current outdoor AQI ({outdoorAqi} -{' '}
-              {aqData.calculatedAqi.category}).
+              Real-time ventilation decisions grounded in current outdoor telemetry ({outdoorAqi} -{' '}
+              {aqData.calculatedAqi.category || aqData.calculatedAqi.provisionalCategory || 'Moderate'}).
             </p>
           </div>
           <span
@@ -289,7 +288,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
             <div className="text-xs font-bold text-slate-900 mb-1">Optimal Timing Window</div>
             <p className="text-xs leading-relaxed text-slate-700">{windowAdvice.bestHours}</p>
             <div className="mt-2 text-[11px] text-slate-500">
-              *Never open windows during early morning (05:00–09:00 AM) or evening rush hours (06:00–09:00 PM) when ground-level stagnation is peak.
+              *Never open windows during early morning (05:00–09:00 AM) or evening rush hours (06:00–09:00 PM) when ground-level thermal inversion is peak.
             </div>
           </div>
         </div>
@@ -315,7 +314,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               Source Reduction: Incense & Mosquito Coils
             </div>
             <p className="text-slate-700 leading-relaxed">
-              Burning a single mosquito coil or fragrant agarbatti emits particulate matter equivalent to smoking <strong>75 to 100 cigarettes</strong> in an enclosed room. Substitute burning coils with electric liquid vaporizers or mechanical window netting. For prayer rituals, switch to electric LED diyas or burn dhoop only outdoors.
+              In particulate mass terms, burning a single mosquito coil or fragrant agarbatti emits fine particulate matter (PM2.5) mass comparable to 75–100 burning cigarettes (Liu et al., 2003). While particulate mass emission does not equal the identical chemical or carcinogenic damage of tobacco smoke, it represents severe, hazardous fine particulate inhalation in closed rooms. Substitute burning coils with electric liquid vaporizers or mechanical window netting. For prayer rituals, switch to electric LED diyas or burn dhoop only outdoors.
             </p>
           </div>
 
@@ -326,7 +325,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               Scientific Fact: Indoor Plants vs PM2.5
             </div>
             <p className="text-slate-700 leading-relaxed">
-              <strong>Plants do NOT filter fine particulate matter (PM2.5).</strong> While the 1989 NASA study showed trace VOC reduction in sealed micro-chambers over 72 hours, real-world field studies prove you would need over 10 to 100 plants per square meter to alter air quality. Plants are great for psychological wellness, but never rely on them as substitutes for particulate filtration.
+              <strong>Plants do NOT filter fine particulate matter (PM2.5).</strong> While the 1989 NASA study (Wolverton et al.) examined VOC reduction in sealed 0.5 m³ Plexiglas chambers over 72 hours, real-world atmospheric reviews (Cummings & Waring, 2020) prove natural building air exchange dilutes pollutants hundreds of times faster than potted plants. Plants provide psychological wellness, but have zero measurable impact on particulate PM2.5.
             </p>
           </div>
 

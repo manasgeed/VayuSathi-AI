@@ -8,7 +8,7 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     coordinator = new ProviderCoordinator();
   });
 
-  it('lists available providers with attribution', () => {
+  it('lists available providers with accurate attribution', () => {
     const list = coordinator.getAvailableProviders();
     expect(list.length).toBeGreaterThanOrEqual(2);
     const openMeteo = list.find((p) => p.id === 'open-meteo');
@@ -17,7 +17,7 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     expect(openMeteo?.attribution).toContain('CAMS');
   });
 
-  it('preserves observation time and flags cache hits correctly', async () => {
+  it('preserves observation time, marks data origin, and flags cache hits correctly', async () => {
     // Mock fetch for Open-Meteo
     const mockAqResponse = {
       current: {
@@ -57,6 +57,8 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     // First call (cache miss)
     const res1 = await coordinator.fetchAirQuality({ lat, lon, locationName: 'New Delhi' });
     expect(res1.isFromCache).toBe(false);
+    expect(res1.data.dataType).toBe('model-atmospheric-reanalysis');
+    expect(res1.data.stationName).toContain('CAMS Atmospheric Grid');
     expect(res1.data.calculatedAqi.aqi).toBeGreaterThan(0);
     expect(res1.data.pollutants.pm25?.concentration).toBe(85);
     // CO normalized from 850 µg/m³ to 0.85 mg/m³

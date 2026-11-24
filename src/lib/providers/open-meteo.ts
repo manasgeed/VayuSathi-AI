@@ -5,7 +5,7 @@ import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
 export class OpenMeteoProvider implements IAirQualityProvider {
   readonly id = 'open-meteo';
-  readonly displayName = 'Open-Meteo (Copernicus CAMS & In-Situ Atmospheric Model)';
+  readonly displayName = 'Open-Meteo (Copernicus CAMS Atmospheric Model)';
   readonly attribution = 'European Centre for Medium-Range Weather Forecasts (ECMWF) / CAMS & Open-Meteo';
   readonly website = 'https://open-meteo.com/en/docs/air-quality-api';
 
@@ -98,9 +98,11 @@ export class OpenMeteoProvider implements IAirQualityProvider {
         key,
         name: meta.name,
         formula: meta.formula,
-        concentration: unit === 'mg/m³' ? Math.round(concentration * 100) / 100 : Math.round(concentration * 10) / 10,
+        concentration:
+          unit === 'mg/m³' ? Math.round(concentration * 100) / 100 : Math.round(concentration * 10) / 10,
         unit,
         averagingPeriod: meta.averagingPeriod,
+        averagingNote: 'Real-time hourly atmospheric assimilation proxy for official averaging period.',
         subIndex: sub ? sub.subIndex : null,
         category: sub ? sub.category : null,
         healthImpact: sub ? CPCB_CATEGORIES[sub.category].healthStatement : 'No sub-index available.',
@@ -122,17 +124,21 @@ export class OpenMeteoProvider implements IAirQualityProvider {
     const freshness = evaluateFreshness(observationIso, retrievalTime);
 
     return {
-      id: `om-${lat.toFixed(3)}-${lon.toFixed(3)}-${Date.now()}`,
+      id: `cams-${lat.toFixed(3)}-${lon.toFixed(3)}-${Date.now()}`,
       provider: this.displayName,
       providerWebsite: this.website,
+      dataType: 'model-atmospheric-reanalysis',
       stationName: locationName
-        ? `${locationName} Atmospheric Grid Station`
-        : `Lat ${lat.toFixed(4)}, Lon ${lon.toFixed(4)} Station`,
-      locationName: locationName || `Coordinates (${lat.toFixed(2)}, ${lon.toFixed(2)})`,
+        ? `${locationName} CAMS Atmospheric Grid (Lat ${lat.toFixed(2)}°, Lon ${lon.toFixed(2)}°)`
+        : `Atmospheric Grid (Lat ${lat.toFixed(3)}°, Lon ${lon.toFixed(3)}°)`,
+      locationName: locationName || `Coordinates (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
       coordinates: {
         latitude: lat,
         longitude: lon,
       },
+      spatialLimitation:
+        'Gridded Eulerian atmospheric model (~11 km resolution); represents spatial area concentration rather than micro-local roadside sensor.',
+      modelResolution: '~11 km ECMWF CAMS Regional Grid',
       observationTime: observationIso,
       retrievalTime,
       freshnessStatus: freshness.status,
@@ -141,8 +147,8 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       providerReportedAqi: current.european_aqi
         ? {
             value: current.european_aqi,
-            scaleName: 'European AQI (EAQI)',
-            note: 'Calculated by Open-Meteo on the European EAQI scale. Note: VayuSathi prominently displays the official Indian CPCB NAQI scale calculated from measured concentrations.',
+            scaleName: 'European AQI (EAQI - Model Reported)',
+            note: 'Native European AQI reported directly by the provider. Distinct from the Indian CPCB NAQI calculated above by VayuSathi.',
           }
         : undefined,
       pollutants,

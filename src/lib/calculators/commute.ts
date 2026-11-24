@@ -4,7 +4,7 @@ export interface CommuteModeDetails {
   key: CommuteMode;
   name: string;
   co2GramPerKm: number; // Based on ARAI / CPCB India emissions inventory
-  exposureFactor: number; // Multiplier relative to ambient outdoor air (e.g., 3.8x for two-wheeler, 0.2x for metro)
+  exposureFactor: number; // Empirical multiplier relative to urban ambient background
   transitDescription: string;
 }
 
@@ -14,14 +14,14 @@ export const COMMUTE_MODES_DATA: Record<CommuteMode, CommuteModeDetails> = {
     name: 'Solo Petrol/Diesel Car',
     co2GramPerKm: 150,
     exposureFactor: 0.35, // When AC recirculation is active
-    transitDescription: 'Comfortable cabin barrier; highest carbon footprint per passenger.',
+    transitDescription: 'Cabin filtration barrier when recirculating; highest carbon footprint per passenger.',
   },
   twoWheeler: {
     key: 'twoWheeler',
     name: 'Two-Wheeler (Motorcycle/Scooter)',
     co2GramPerKm: 35,
-    exposureFactor: 3.8, // Direct tailpipe proximity and street turbulence
-    transitDescription: 'High road particulate and exhaust inhalation; moderate fuel footprint.',
+    exposureFactor: 3.8, // Street-level tailpipe proximity and road dust re-suspension
+    transitDescription: 'High direct road particulate and exhaust inhalation; moderate fuel footprint.',
   },
   carpool: {
     key: 'carpool',
@@ -41,15 +41,15 @@ export const COMMUTE_MODES_DATA: Record<CommuteMode, CommuteModeDetails> = {
     key: 'metro',
     name: 'Electric Metro / Rapid Rail',
     co2GramPerKm: 15, // Indian grid-powered electric rail
-    exposureFactor: 0.2, // Air-filtered underground/elevated cabins
-    transitDescription: 'Lowest carbon impact and best particulate shielding in urban India.',
+    exposureFactor: 0.2, // Mechanically air-filtered underground/elevated cabins
+    transitDescription: 'Lowest carbon impact and highest particulate shielding in urban India.',
   },
   walkCycle: {
     key: 'walkCycle',
     name: 'Walking / Bicycling',
     co2GramPerKm: 0,
-    exposureFactor: 2.8, // Heavy breathing during physical exertion near roads
-    transitDescription: 'Zero emissions; requires strict masking on high AQI days.',
+    exposureFactor: 2.8, // Heavy ventilation during aerobic exertion adjacent to roads
+    transitDescription: 'Zero carbon emissions; requires strict particulate masking on high AQI days.',
   },
   wfh: {
     key: 'wfh',
@@ -72,7 +72,7 @@ export interface CommuteComparisonResult {
   currentExposureMultiplier: number;
   alternativeExposureMultiplier: number;
   pctExposureReduction: number;
-  annualEquivalentTrees: number; // 1 urban tree absorbs ~21 kg CO2/year
+  annualEquivalentTrees: number;
   practicalGuidance: string[];
   assumptions: string[];
 }
@@ -107,26 +107,26 @@ export function compareCommuteOptions(
       ? Math.round((expDiff / current.exposureFactor) * 100)
       : 0;
 
-  // 1 mature tropical tree absorbs ~21 kg CO2 annually
+  // Tree sequestration benchmark: 1 mature urban tree absorbs ~20-21 kg CO2 annually (FSI / IPCC benchmark)
   const annualCo2SavedKg = monthlyCo2SavedKg * 12;
   const annualEquivalentTrees = Math.round((annualCo2SavedKg / 21) * 10) / 10;
 
   const practicalGuidance: string[] = [];
   if (currentModeKey === 'twoWheeler' && alternativeModeKey === 'metro') {
     practicalGuidance.push(
-      'Switching from a two-wheeler to the Metro provides an immediate 85%+ drop in respirable particulate exposure while simultaneously cutting transport carbon.'
+      'Switching from a two-wheeler to the Metro provides an estimated 85%+ reduction in personal in-transit particulate exposure while eliminating direct road exhaust inhalation.'
     );
   }
   if (currentModeKey === 'car' && (alternativeModeKey === 'metro' || alternativeModeKey === 'carpool')) {
     practicalGuidance.push(
-      `Shifting from solo driving saves approximately ${monthlyCo2SavedKg} kg of CO₂ monthly—equivalent to planting ${annualEquivalentTrees} trees annually.`
+      `Shifting from solo car driving saves an estimated ${monthlyCo2SavedKg} kg of CO₂ monthly—an emissions reduction comparable to the annual carbon uptake of ~${annualEquivalentTrees} mature trees.`
     );
   }
   practicalGuidance.push(
-    'Off-Peak Commuting: If working hours allow, shifting departure from 08:30 AM to 10:15 AM avoids the morning thermal inversion and cut commute travel time by 30%.'
+    'Off-Peak Commuting: If work schedules permit, departing at 10:15 AM rather than 08:30 AM avoids peak morning thermal inversion and reduces stop-and-go congestion exposure.'
   );
   practicalGuidance.push(
-    'Trip Chaining: Combine 3 fragmented evening grocery and shopping trips into a single weekend route to cut cold-engine vehicle starts.'
+    'Trip Chaining: Consolidating 3 separate short vehicle errands into a single circular trip reduces cold-engine start emissions by up to 50%.'
   );
 
   return {
@@ -144,10 +144,10 @@ export function compareCommuteOptions(
     annualEquivalentTrees,
     practicalGuidance,
     assumptions: [
-      'Emission factors derived from ARAI (Automotive Research Association of India) urban driving cycle averages.',
-      'Monthly figures assume 20 working days with round-trip commutes (40 one-way trips).',
-      'Personal exposure factors reflect peer-reviewed transit aerosol studies on Indian arterial corridors.',
-      'Tree carbon sequestration benchmark: 1 mature tree absorbs ~21 kg CO₂ per annum.',
+      'Emission factors derived from ARAI (Automotive Research Association of India) Indian Driving Cycle passenger averages (~140-160 g CO₂/km for cars, ~30-40 g CO₂/km for 4-stroke two-wheelers). Actual emissions vary with traffic idling and maintenance.',
+      'Personal particulate exposure multipliers are empirical estimates from Indian urban commuter aerosol studies (e.g. Goel et al., Atmospheric Environment; Apte et al., Environ. Sci. Technol.). They reflect relative roadside in-transit concentrations compared to urban background air, not identical biological damage.',
+      'Monthly calculations model 20 working days with round-trip commutes (40 one-way trips).',
+      'Tree carbon sequestration benchmark: 1 mature tree absorbs ~20-21 kg CO₂ annually (Forest Survey of India / IPCC reference). This is an illustrative environmental comparison, not a certified carbon offset.',
     ],
   };
 }

@@ -3,8 +3,14 @@ import { z } from 'zod';
 import { airQualityCoordinator } from '@/lib/providers';
 
 const querySchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lon: z.coerce.number().min(-180).max(180),
+  lat: z.preprocess(
+    (val) => (val === null || val === undefined || val === '' ? undefined : Number(val)),
+    z.number().min(-90).max(90)
+  ),
+  lon: z.preprocess(
+    (val) => (val === null || val === undefined || val === '' ? undefined : Number(val)),
+    z.number().min(-180).max(180)
+  ),
   locationName: z.string().max(120).optional(),
   provider: z.string().max(50).optional(),
   refresh: z.enum(['true', 'false']).optional(),

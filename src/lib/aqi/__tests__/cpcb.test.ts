@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { calculateSubIndex, calculateCpcbAqi, evaluateFreshness, getCategoryFromAqi } from '../cpcb';
 
-describe('CPCB Sub-Index Calculations', () => {
-  it('correctly calculates PM2.5 breakpoints', () => {
+describe('CPCB Sub-Index Calculations & Linear Interpolation', () => {
+  it('correctly calculates PM2.5 breakpoints and categories', () => {
     // 0 to 30 -> 0 to 50 (Good)
+    expect(calculateSubIndex('pm25', 0)?.subIndex).toBe(0);
     expect(calculateSubIndex('pm25', 15)?.subIndex).toBe(25);
     expect(calculateSubIndex('pm25', 30)?.subIndex).toBe(50);
     expect(calculateSubIndex('pm25', 30)?.category).toBe('Good');
@@ -23,10 +24,10 @@ describe('CPCB Sub-Index Calculations', () => {
     expect(calculateSubIndex('pm25', 185)?.category).toBe('Very Poor');
 
     // > 250 -> 401 to 500 (Severe)
-    expect(calculateSubIndex('pm25', 320)?.subIndex).toBe(428); // 401 + (99/249)*69
+    expect(calculateSubIndex('pm25', 320)?.subIndex).toBe(428);
     expect(calculateSubIndex('pm25', 320)?.category).toBe('Severe');
 
-    // Extreme high value > 500
+    // Extreme high value capped at 500
     expect(calculateSubIndex('pm25', 650)?.subIndex).toBe(500);
     expect(calculateSubIndex('pm25', 650)?.category).toBe('Severe');
   });
@@ -41,6 +42,27 @@ describe('CPCB Sub-Index Calculations', () => {
     expect(calculateSubIndex('pm10', 500)?.category).toBe('Severe');
   });
 
+  it('correctly calculates gaseous pollutants (NO2, SO2, CO, O3, NH3)', () => {
+    // NO2 (0-40: Good, 41-80: Satisfactory, 81-180: Moderate)
+    expect(calculateSubIndex('no2', 20)?.category).toBe('Good');
+    expect(calculateSubIndex('no2', 60)?.category).toBe('Satisfactory');
+    expect(calculateSubIndex('no2', 120)?.category).toBe('Moderate');
+
+    // CO in mg/m³ (0-1.0: Good, 1.1-2.0: Satisfactory, 2.1-10.0: Moderate)
+    expect(calculateSubIndex('co', 0.5)?.subIndex).toBe(25);
+    expect(calculateSubIndex('co', 0.5)?.category).toBe('Good');
+    expect(calculateSubIndex('co', 1.5)?.category).toBe('Satisfactory');
+    expect(calculateSubIndex('co', 5.0)?.category).toBe('Moderate');
+
+    // O3 (0-50: Good, 51-100: Satisfactory, 101-168: Moderate)
+    expect(calculateSubIndex('o3', 30)?.category).toBe('Good');
+    expect(calculateSubIndex('o3', 80)?.category).toBe('Satisfactory');
+
+    // NH3 (0-200: Good, 201-400: Satisfactory)
+    expect(calculateSubIndex('nh3', 100)?.subIndex).toBe(25);
+    expect(calculateSubIndex('nh3', 100)?.category).toBe('Good');
+  });
+
   it('handles invalid or negative inputs gracefully', () => {
     expect(calculateSubIndex('pm25', -10)).toBeNull();
     expect(calculateSubIndex('pm25', NaN)).toBeNull();
@@ -48,7 +70,7 @@ describe('CPCB Sub-Index Calculations', () => {
 });
 
 describe('CPCB NAQI Multi-Pollutant Calculation Rules', () => {
-  it('identifies compliant official NAQI when >= 3 pollutants including PM2.5', () => {
+  it('publishes compliant official NAQI when >= 3 pollutants including PM2.5 or PM10', () => {
     const result = calculateCpcbAqi({
       pm25: 75,   // Moderate (~149)
       pm10: 90,   // Satisfactory (~90)
@@ -61,19 +83,25 @@ describe('CPCB NAQI Multi-Pollutant Calculation Rules', () => {
     expect(result.aqi).toBe(149);
     expect(result.category).toBe('Moderate');
     expect(result.prominentPollutant?.key).toBe('pm25');
+    expect(result.criteriaExplanation).toContain('Officially compliant with CPCB NAQI standard');
   });
 
-  it('flags provisional status when fewer than 3 pollutants are available', () => {
+  it('refuses to publish official NAQI when fewer than 3 pollutants are available (audit rule)', () => {
     const result = calculateCpcbAqi({
-      pm25: 140, // Very Poor
+      pm25: 140, // Very Poor sub-index (~316)
     });
 
     expect(result.meetsOfficialCriteria).toBe(false);
-    expect(result.criteriaExplanation).toContain('Provisional Sub-Index: Only 1 pollutant(s) available');
-    expect(result.category).toBe('Very Poor');
+    // Official AQI must be null
+    expect(result.aqi).toBeNull();
+    expect(result.category).toBeNull();
+    // Provisional sub-index is preserved for user reference
+    expect(result.provisionalAqi).toBeGreaterThan(300);
+    expect(result.provisionalCategory).toBe('Very Poor');
+    expect(result.criteriaExplanation).toContain('Official Indian CPCB NAQI cannot be published');
   });
 
-  it('flags when no particulate matter (PM2.5 or PM10) is present', () => {
+  it('refuses to publish official NAQI when particulate matter (PM2.5 or PM10) is missing', () => {
     const result = calculateCpcbAqi({
       no2: 60,
       so2: 30,
@@ -81,12 +109,22 @@ describe('CPCB NAQI Multi-Pollutant Calculation Rules', () => {
     });
 
     expect(result.meetsOfficialCriteria).toBe(false);
-    expect(result.criteriaExplanation).toContain('Neither PM2.5 nor PM10 data is available');
+    expect(result.aqi).toBeNull();
+    expect(result.category).toBeNull();
+    expect(result.criteriaExplanation).toContain('strictly require particulate matter monitoring (PM2.5 or PM10)');
+  });
+
+  it('handles completely empty or invalid pollutant inputs', () => {
+    const result = calculateCpcbAqi({});
+    expect(result.meetsOfficialCriteria).toBe(false);
+    expect(result.aqi).toBeNull();
+    expect(result.provisionalAqi).toBeNull();
+    expect(result.criteriaExplanation).toContain('No valid pollutant measurements available');
   });
 });
 
 describe('Freshness Assessment', () => {
-  it('marks readings under 2 hours as fresh', () => {
+  it('marks readings under 2.5 hours as fresh', () => {
     const now = new Date('2026-11-24T12:00:00Z');
     const obs = new Date('2026-11-24T11:15:00Z').toISOString();
     const freshness = evaluateFreshness(obs, now.toISOString());

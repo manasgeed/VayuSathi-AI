@@ -6,21 +6,24 @@ import { AirQualityData } from '../../aqi/types';
 describe('Personalized Household Daily Action Planner', () => {
   const mockHighPollutionData: AirQualityData = {
     id: 'test-delhi',
-    provider: 'Test Provider',
-    stationName: 'Anand Vihar Station',
+    provider: 'CPCB Ground Station Network',
+    dataType: 'ground-station-observation',
+    stationName: 'Anand Vihar CPCB Continuous Ground Monitor',
     locationName: 'Delhi Anand Vihar',
     coordinates: { latitude: 28.65, longitude: 77.31 },
     observationTime: '2026-11-24T12:00:00Z',
     retrievalTime: '2026-11-24T12:05:00Z',
     freshnessStatus: 'fresh',
-    freshnessNote: 'Live',
+    freshnessNote: 'Live in-situ monitoring telemetry',
     calculatedAqi: {
       aqi: 312,
       category: 'Very Poor',
+      provisionalAqi: 312,
+      provisionalCategory: 'Very Poor',
       prominentPollutant: { key: 'pm25', name: 'PM2.5', subIndex: 312 },
       subIndices: { pm25: 312, pm10: 210, no2: 65, so2: 25, co: 45, o3: 35, nh3: null },
       meetsOfficialCriteria: true,
-      criteriaExplanation: 'Compliant',
+      criteriaExplanation: 'Compliant with CPCB NAQI standard',
       calculatedAt: '2026-11-24T12:05:00Z',
     },
     pollutants: {

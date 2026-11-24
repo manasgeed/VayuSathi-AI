@@ -8,6 +8,11 @@ export type CpcbCategory =
 
 export type PollutantKey = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3';
 
+export type EnvironmentalDataType =
+  | 'ground-station-observation'
+  | 'model-atmospheric-reanalysis'
+  | 'atmospheric-forecast';
+
 export interface PollutantBreakpoint {
   bLow: number;
   bHigh: number;
@@ -23,14 +28,21 @@ export interface PollutantReading {
   concentration: number; // in standard unit: µg/m³ (or mg/m³ for CO)
   unit: 'µg/m³' | 'mg/m³';
   averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly';
+  averagingNote?: string;
   subIndex: number | null;
   category: CpcbCategory | null;
   healthImpact: string;
 }
 
 export interface CpcbCalculationResult {
-  aqi: number;
-  category: CpcbCategory;
+  // Official CPCB AQI is null if official criteria are not met (e.g. <3 pollutants or no PM2.5/PM10)
+  aqi: number | null;
+  category: CpcbCategory | null;
+
+  // Highest sub-index for reference when official NAQI cannot be published
+  provisionalAqi: number | null;
+  provisionalCategory: CpcbCategory | null;
+
   prominentPollutant: {
     key: PollutantKey;
     name: string;
@@ -45,8 +57,9 @@ export interface CpcbCalculationResult {
 export interface AirQualityData {
   // Identification & Provenance
   id: string;
-  provider: string; // e.g., 'Open-Meteo CAMS / Copernicus' or 'CPCB Ground Station'
+  provider: string; // e.g. 'Open-Meteo (Copernicus CAMS Reanalysis)' or 'CPCB Ground Station'
   providerWebsite?: string;
+  dataType: EnvironmentalDataType;
   stationName: string;
   locationName: string;
   coordinates: {
@@ -54,6 +67,10 @@ export interface AirQualityData {
     longitude: number;
   };
   distanceKm?: number;
+
+  // Spatial & Atmospheric Model Limitations
+  spatialLimitation?: string;
+  modelResolution?: string;
 
   // Timestamps
   observationTime: string; // Time the sensor or model recorded the air condition
@@ -67,7 +84,7 @@ export interface AirQualityData {
   // Provider Reported AQI (if any)
   providerReportedAqi?: {
     value: number;
-    scaleName: string; // e.g. "US EPA AQI", "European AQI", or "Reported CPCB"
+    scaleName: string; // e.g. "European AQI (EAQI)", "US EPA AQI", or "Reported CPCB"
     note: string;
   };
 
