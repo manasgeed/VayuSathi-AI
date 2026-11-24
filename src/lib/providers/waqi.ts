@@ -1,0 +1,132 @@
+import { IAirQualityProvider } from './types';
+import { AirQualityData, PollutantKey, PollutantReading } from '../aqi/types';
+import { calculateCpcbAqi, calculateSubIndex, evaluateFreshness } from '../aqi/cpcb';
+import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
+
+export class WaqiProvider implements IAirQualityProvider {
+  readonly id = 'waqi';
+  readonly displayName = 'World Air Quality Index (WAQI) / CPCB Ground Stations';
+  readonly attribution = 'Central Pollution Control Board (CPCB) India & WAQI Project';
+  readonly website = 'https://waqi.info/';
+
+  private token: string | undefined;
+
+  constructor() {
+    this.token = process.env.WAQI_API_TOKEN;
+  }
+
+  isAvailable(): boolean {
+    return Boolean(this.token && this.token.trim().length > 0);
+  }
+
+  async fetchAirQuality(
+    lat: number,
+    lon: number,
+    locationName?: string
+  ): Promise<AirQualityData> {
+    if (!this.token) {
+      throw new Error('WAQI_API_TOKEN is not configured.');
+    }
+
+    const url = `https://api.waqi.info/feed/geo:${lat};${lon}/?token=${this.token}`;
+    const retrievalTime = new Date().toISOString();
+
+    const response = await fetch(url, { next: { revalidate: 300 } });
+    if (!response.ok) {
+      throw new Error(`WAQI HTTP error: ${response.statusText}`);
+    }
+
+    const json = await response.json();
+    if (json.status !== 'ok' || !json.data) {
+      throw new Error(`WAQI data error: ${json.data || 'Unknown error'}`);
+    }
+
+    const data = json.data;
+    const iaqi = data.iaqi || {};
+
+    const rawPm25 = iaqi.pm25?.v;
+    const rawPm10 = iaqi.pm10?.v;
+    const rawNo2 = iaqi.no2?.v;
+    const rawSo2 = iaqi.so2?.v;
+    const rawCo = iaqi.co?.v; // note: WAQI iaqi.co is typically in mg/m³ or sub-index depending on station
+    const rawO3 = iaqi.o3?.v;
+
+    // Calculate Indian CPCB NAQI
+    const calculatedAqi = calculateCpcbAqi({
+      pm25: typeof rawPm25 === 'number' ? rawPm25 : undefined,
+      pm10: typeof rawPm10 === 'number' ? rawPm10 : undefined,
+      no2: typeof rawNo2 === 'number' ? rawNo2 : undefined,
+      so2: typeof rawSo2 === 'number' ? rawSo2 : undefined,
+      co: typeof rawCo === 'number' ? rawCo : undefined,
+      o3: typeof rawO3 === 'number' ? rawO3 : undefined,
+    });
+
+    const buildReading = (
+      key: PollutantKey,
+      concentration: number | undefined,
+      unit: 'µg/m³' | 'mg/m³'
+    ): PollutantReading | null => {
+      if (concentration === undefined || isNaN(concentration) || concentration < 0) {
+        return null;
+      }
+      const sub = calculateSubIndex(key, concentration);
+      const meta = POLLUTANT_METADATA[key];
+      return {
+        key,
+        name: meta.name,
+        formula: meta.formula,
+        concentration: Math.round(concentration * 10) / 10,
+        unit,
+        averagingPeriod: meta.averagingPeriod,
+        subIndex: sub ? sub.subIndex : null,
+        category: sub ? sub.category : null,
+        healthImpact: sub ? CPCB_CATEGORIES[sub.category].healthStatement : 'No sub-index available.',
+      };
+    };
+
+    const pollutants: Record<PollutantKey, PollutantReading | null> = {
+      pm25: buildReading('pm25', rawPm25, 'µg/m³'),
+      pm10: buildReading('pm10', rawPm10, 'µg/m³'),
+      no2: buildReading('no2', rawNo2, 'µg/m³'),
+      so2: buildReading('so2', rawSo2, 'µg/m³'),
+      co: buildReading('co', rawCo, 'mg/m³'),
+      o3: buildReading('o3', rawO3, 'µg/m³'),
+      nh3: null,
+    };
+
+    const observationIso = data.time?.iso || new Date().toISOString();
+    const freshness = evaluateFreshness(observationIso, retrievalTime);
+
+    return {
+      id: `waqi-${data.idx || Date.now()}`,
+      provider: this.displayName,
+      providerWebsite: this.website,
+      stationName: data.city?.name || locationName || 'CPCB Ground Station',
+      locationName: locationName || data.city?.name || 'Local Area',
+      coordinates: {
+        latitude: data.city?.geo ? data.city.geo[0] : lat,
+        longitude: data.city?.geo ? data.city.geo[1] : lon,
+      },
+      observationTime: observationIso,
+      retrievalTime,
+      freshnessStatus: freshness.status,
+      freshnessNote: freshness.note,
+      calculatedAqi,
+      providerReportedAqi: typeof data.aqi === 'number'
+        ? {
+            value: data.aqi,
+            scaleName: 'WAQI Instantaneous Index',
+            note: 'Reported directly by WAQI station feed. Compare with CPCB NAQI calculated by VayuSathi.',
+          }
+        : undefined,
+      pollutants,
+      weather: iaqi.t?.v !== undefined || iaqi.h?.v !== undefined
+        ? {
+            temperatureC: iaqi.t?.v,
+            relativeHumidityPct: iaqi.h?.v,
+            windSpeedKmph: iaqi.w?.v ? iaqi.w.v * 3.6 : undefined,
+          }
+        : undefined,
+    };
+  }
+}
