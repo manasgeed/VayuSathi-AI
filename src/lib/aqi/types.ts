@@ -9,9 +9,8 @@ export type CpcbCategory =
 export type PollutantKey = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3';
 
 export type EnvironmentalDataType =
-  | 'ground-station-observation'
-  | 'model-atmospheric-reanalysis'
-  | 'atmospheric-forecast';
+  | 'ground-station-observation' // Verified physical ground station (e.g. CPCB / SPCB)
+  | 'cams-global-forecast';       // Copernicus CAMS Global numerical composition forecast (~45 km grid)
 
 export interface PollutantBreakpoint {
   bLow: number;
@@ -35,13 +34,26 @@ export interface PollutantReading {
 }
 
 export interface CpcbCalculationResult {
-  // Official CPCB AQI is null if official criteria are not met (e.g. <3 pollutants or no PM2.5/PM10)
+  // Official CPCB NAQI: ONLY populated when data comes from verified ground monitoring
+  // with adequate 24-hr/8-hr averaging data meeting CPCB criteria (>=16 hrs, >=3 pollutants with PM2.5/PM10).
+  officialAqi: number | null;
+  officialCategory: CpcbCategory | null;
+
+  // Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast Proxy)
+  indicativeIndex: number | null;
+  indicativeCategory: CpcbCategory | null;
+
+  // Backward compatibility alias for UI consumers
   aqi: number | null;
   category: CpcbCategory | null;
-
-  // Highest sub-index for reference when official NAQI cannot be published
   provisionalAqi: number | null;
   provisionalCategory: CpcbCategory | null;
+
+  isOfficialRegulatory: boolean;
+  indexTypeLabel:
+    | 'Official CPCB NAQI (Regulatory)'
+    | 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)'
+    | 'Official CPCB NAQI Unavailable (Insufficient Criteria)';
 
   prominentPollutant: {
     key: PollutantKey;
@@ -57,8 +69,9 @@ export interface CpcbCalculationResult {
 export interface AirQualityData {
   // Identification & Provenance
   id: string;
-  provider: string; // e.g. 'Open-Meteo (Copernicus CAMS Reanalysis)' or 'CPCB Ground Station'
+  provider: string; // e.g. 'Open-Meteo & Copernicus CAMS Global (ECMWF)' or 'Central Pollution Control Board (CPCB) via WAQI'
   providerWebsite?: string;
+  attributionText: string;
   dataType: EnvironmentalDataType;
   stationName: string;
   locationName: string;
@@ -68,30 +81,29 @@ export interface AirQualityData {
   };
   distanceKm?: number;
 
-  // Spatial & Atmospheric Model Limitations
-  spatialLimitation?: string;
-  modelResolution?: string;
+  // Spatial & Atmospheric Model Specifics
+  spatialResolution: string; // '~45 km (0.4°) CAMS Global' or 'Point Sensor (< 50m)'
+  modelUpdateCycle?: string; // 'Three-hourly forecast steps, ~12-hour assimilation update cycle'
+  spatialLimitation: string; // Explicit disclosure of grid area vs in-situ point sensor
 
   // Timestamps
-  observationTime: string; // Time the sensor or model recorded the air condition
-  retrievalTime: string;   // Time our server fetched it from provider
+  observationTime: string; // For model: Forecast valid timestamp (IST); for station: Sensor reading timestamp
+  retrievalTime: string;   // Time our server queried the external provider (IST)
   freshnessStatus: 'fresh' | 'delayed' | 'stale';
   freshnessNote: string;
 
   // CPCB Calculated Metrics
   calculatedAqi: CpcbCalculationResult;
 
-  // Provider Reported AQI (if any)
+  // Provider Reported Native AQI (if any)
   providerReportedAqi?: {
     value: number;
-    scaleName: string; // e.g. "European AQI (EAQI)", "US EPA AQI", or "Reported CPCB"
+    scaleName: string; // e.g. "European AQI (EAQI)", "US EPA AQI", "WAQI Instantaneous"
     note: string;
   };
 
-  // Raw Normalized Pollutants
   pollutants: Record<PollutantKey, PollutantReading | null>;
 
-  // Weather (optional but helpful for ventilation & smog assessment)
   weather?: {
     temperatureC?: number;
     relativeHumidityPct?: number;

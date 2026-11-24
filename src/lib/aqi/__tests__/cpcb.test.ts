@@ -80,10 +80,47 @@ describe('CPCB NAQI Multi-Pollutant Calculation Rules', () => {
     });
 
     expect(result.meetsOfficialCriteria).toBe(true);
-    expect(result.aqi).toBe(149);
-    expect(result.category).toBe('Moderate');
+    expect(result.isOfficialRegulatory).toBe(true);
+    expect(result.officialAqi).toBe(149);
+    expect(result.officialCategory).toBe('Moderate');
+    expect(result.indexTypeLabel).toBe('Official CPCB NAQI (Regulatory)');
     expect(result.prominentPollutant?.key).toBe('pm25');
     expect(result.criteriaExplanation).toContain('Officially compliant with CPCB NAQI standard');
+  });
+
+  it('correctly labels atmospheric model forecast as non-regulatory indicative estimate', () => {
+    const result = calculateCpcbAqi(
+      {
+        pm25: 75,
+        pm10: 90,
+        no2: 25,
+      },
+      { isGroundStation: false, hasSufficientAveraging: false }
+    );
+
+    expect(result.isOfficialRegulatory).toBe(false);
+    expect(result.officialAqi).toBeNull();
+    expect(result.indicativeIndex).toBe(149);
+    expect(result.indicativeCategory).toBe('Moderate');
+    expect(result.indexTypeLabel).toBe('Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)');
+    expect(result.criteriaExplanation).toContain('Copernicus CAMS Global model');
+  });
+
+  it('refuses official regulatory NAQI when station data lacks statutory 16-hr averaging', () => {
+    const result = calculateCpcbAqi(
+      {
+        pm25: 75,
+        pm10: 90,
+        no2: 25,
+      },
+      { isGroundStation: true, hasSufficientAveraging: false }
+    );
+
+    expect(result.isOfficialRegulatory).toBe(false);
+    expect(result.officialAqi).toBeNull();
+    expect(result.indicativeIndex).toBe(149);
+    expect(result.indexTypeLabel).toBe('Official CPCB NAQI Unavailable (Insufficient Criteria)');
+    expect(result.criteriaExplanation).toContain('minimum 16 hours of monitored data');
   });
 
   it('refuses to publish official NAQI when fewer than 3 pollutants are available (audit rule)', () => {

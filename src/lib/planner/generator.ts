@@ -6,9 +6,9 @@ export function generateDailyActionPlan(
   aqData: AirQualityData,
   profile: HouseholdProfile
 ): DailyHouseholdPlan {
-  const isOfficial = aqData.calculatedAqi.meetsOfficialCriteria && aqData.calculatedAqi.aqi !== null;
-  const aqi = aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 50;
-  const category = aqData.calculatedAqi.category ?? aqData.calculatedAqi.provisionalCategory ?? 'Moderate';
+  const isOfficial = aqData.calculatedAqi.isOfficialRegulatory;
+  const aqi = aqData.calculatedAqi.officialAqi ?? aqData.calculatedAqi.indicativeIndex ?? aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 50;
+  const category = aqData.calculatedAqi.officialCategory ?? aqData.calculatedAqi.indicativeCategory ?? aqData.calculatedAqi.category ?? aqData.calculatedAqi.provisionalCategory ?? 'Moderate';
   const pm25 = aqData.pollutants.pm25?.concentration ?? 0;
   const prominent = aqData.calculatedAqi.prominentPollutant?.name ?? 'Particulate Matter';
 
@@ -290,7 +290,7 @@ export function generateDailyActionPlan(
     generatedAt: new Date().toISOString(),
     householdName: profile.name,
     locationName: aqData.locationName,
-    cpcbAqi: aqData.calculatedAqi.aqi,
+    cpcbAqi: aqData.calculatedAqi.officialAqi ?? aqData.calculatedAqi.indicativeIndex,
     cpcbCategory: category,
     isOfficialAqi: isOfficial,
     items: {

@@ -25,7 +25,7 @@ export function buildContextualUserPrompt(
   userQuery: string,
   aqData: AirQualityData,
   profile: HouseholdProfile,
-  modelName: string = 'gemini-2.0-flash'
+  modelName: string = 'gemini-3.8-flash'
 ): string {
   const cpcb = aqData.calculatedAqi;
 
@@ -38,8 +38,9 @@ export function buildContextualUserPrompt(
 - Observation Time (IST): ${aqData.observationTime}
 - Retrieval Time (IST): ${aqData.retrievalTime}
 - Data Freshness: ${aqData.freshnessStatus} (${aqData.freshnessNote})
-- Official CPCB NAQI: ${cpcb.aqi !== null ? `${cpcb.aqi} (${cpcb.category})` : 'UNAVAILABLE (Insufficient monitored pollutants for official CPCB NAQI)'}
-- Highest Sub-Index / Provisional: ${cpcb.provisionalAqi !== null ? `${cpcb.provisionalAqi} (${cpcb.provisionalCategory})` : 'N/A'}
+- Index Regulatory Status: ${cpcb.indexTypeLabel}
+- Official CPCB NAQI (Regulatory): ${cpcb.officialAqi !== null ? `${cpcb.officialAqi} (${cpcb.officialCategory})` : 'UNAVAILABLE (Non-regulatory numerical forecast model or insufficient ground averaging)'}
+- Indicative CPCB Breakpoint Estimate: ${cpcb.indicativeIndex !== null ? `${cpcb.indicativeIndex} (${cpcb.indicativeCategory})` : 'N/A'}
 - Primary Pollutant: ${cpcb.prominentPollutant?.name || 'N/A'} (Sub-index: ${cpcb.prominentPollutant?.subIndex || 'N/A'})
 - Pollutants Measured:
   * PM2.5: ${aqData.pollutants.pm25 ? `${aqData.pollutants.pm25.concentration} µg/m³ (Sub-index: ${aqData.pollutants.pm25.subIndex})` : 'Unmonitored in current stream'}

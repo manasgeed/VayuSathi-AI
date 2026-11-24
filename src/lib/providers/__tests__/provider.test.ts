@@ -57,9 +57,13 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     // First call (cache miss)
     const res1 = await coordinator.fetchAirQuality({ lat, lon, locationName: 'New Delhi' });
     expect(res1.isFromCache).toBe(false);
-    expect(res1.data.dataType).toBe('model-atmospheric-reanalysis');
-    expect(res1.data.stationName).toContain('CAMS Atmospheric Grid');
-    expect(res1.data.calculatedAqi.aqi).toBeGreaterThan(0);
+    expect(res1.data.dataType).toBe('cams-global-forecast');
+    expect(res1.data.stationName).toContain('CAMS Global Forecast Grid');
+    expect(res1.data.spatialResolution).toContain('~45 km');
+    expect(res1.data.calculatedAqi.isOfficialRegulatory).toBe(false);
+    expect(res1.data.calculatedAqi.officialAqi).toBeNull();
+    expect(res1.data.calculatedAqi.indicativeIndex).toBeGreaterThan(0);
+    expect(res1.data.calculatedAqi.indexTypeLabel).toBe('Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)');
     expect(res1.data.pollutants.pm25?.concentration).toBe(85);
     // CO normalized from 850 µg/m³ to 0.85 mg/m³
     expect(res1.data.pollutants.co?.concentration).toBe(0.85);

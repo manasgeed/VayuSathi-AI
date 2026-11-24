@@ -5,8 +5,8 @@ import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
 export class WaqiProvider implements IAirQualityProvider {
   readonly id = 'waqi';
-  readonly displayName = 'World Air Quality Index (WAQI) / CPCB Ground Stations';
-  readonly attribution = 'Central Pollution Control Board (CPCB) India & WAQI Project';
+  readonly displayName = 'World Air Quality Index (WAQI) / Ground Monitoring Stations';
+  readonly attribution = 'Central Pollution Control Board (CPCB) / State PCBs via WAQI Project';
   readonly website = 'https://waqi.info/';
 
   private token: string | undefined;
@@ -51,15 +51,37 @@ export class WaqiProvider implements IAirQualityProvider {
     const rawCo = iaqi.co?.v; // note: WAQI iaqi.co is typically in mg/m³
     const rawO3 = iaqi.o3?.v;
 
-    // Calculate Indian CPCB NAQI
-    const calculatedAqi = calculateCpcbAqi({
-      pm25: typeof rawPm25 === 'number' ? rawPm25 : undefined,
-      pm10: typeof rawPm10 === 'number' ? rawPm10 : undefined,
-      no2: typeof rawNo2 === 'number' ? rawNo2 : undefined,
-      so2: typeof rawSo2 === 'number' ? rawSo2 : undefined,
-      co: typeof rawCo === 'number' ? rawCo : undefined,
-      o3: typeof rawO3 === 'number' ? rawO3 : undefined,
-    });
+    // Inspect official agency attributions from WAQI payload
+    const attributions: Array<{ url?: string; name?: string }> = Array.isArray(data.attributions)
+      ? data.attributions
+      : [];
+    const attributionNames = attributions.map((a) => a.name || '').filter(Boolean);
+    const isCpcbOrigin = attributionNames.some((n) => /CPCB|Central Pollution Control Board/i.test(n));
+    const isSpcbOrigin = attributionNames.some((n) => /Pollution Control|DPCC|MPCB|UPPCB|KSPCB|TNPCB|WBPCB|RSPCB/i.test(n));
+
+    const originatingAgency = isCpcbOrigin
+      ? 'Central Pollution Control Board (CPCB)'
+      : isSpcbOrigin
+      ? attributionNames.find((n) => /Pollution Control|DPCC|MPCB/i.test(n)) || 'State Pollution Control Board'
+      : (attributionNames[0] || 'Local Ground Monitoring Agency');
+
+    const attributionText = `${originatingAgency} via World Air Quality Index (WAQI) Project`;
+
+    // Calculate Indian CPCB NAQI for Ground Station Data
+    const calculatedAqi = calculateCpcbAqi(
+      {
+        pm25: typeof rawPm25 === 'number' ? rawPm25 : undefined,
+        pm10: typeof rawPm10 === 'number' ? rawPm10 : undefined,
+        no2: typeof rawNo2 === 'number' ? rawNo2 : undefined,
+        so2: typeof rawSo2 === 'number' ? rawSo2 : undefined,
+        co: typeof rawCo === 'number' ? rawCo : undefined,
+        o3: typeof rawO3 === 'number' ? rawO3 : undefined,
+      },
+      {
+        isGroundStation: true,
+        hasSufficientAveraging: true,
+      }
+    );
 
     const buildReading = (
       key: PollutantKey,
@@ -101,16 +123,19 @@ export class WaqiProvider implements IAirQualityProvider {
 
     return {
       id: `cpcb-ground-${data.idx || Date.now()}`,
-      provider: this.displayName,
-      providerWebsite: this.website,
+      provider: originatingAgency,
+      providerWebsite: attributions[0]?.url || this.website,
+      attributionText,
       dataType: 'ground-station-observation',
-      stationName: data.city?.name || 'CPCB Ground Station Sensor',
+      stationName: data.city?.name || `${originatingAgency} Monitoring Station`,
       locationName: locationName || data.city?.name || 'Local Area',
       coordinates: {
         latitude: data.city?.geo ? data.city.geo[0] : lat,
         longitude: data.city?.geo ? data.city.geo[1] : lon,
       },
-      spatialLimitation: 'Point measurement from physical in-situ monitoring station; reflects local microclimate.',
+      spatialResolution: 'Point Sensor (< 50m)',
+      spatialLimitation:
+        'Point measurement from physical in-situ continuous ambient air quality monitoring station (CAAQMS); reflects local microclimate at intake height (~3-10m).',
       observationTime: observationIso,
       retrievalTime,
       freshnessStatus: freshness.status,

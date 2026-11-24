@@ -73,14 +73,24 @@ export function getCategoryFromAqi(aqi: number): CpcbCategory {
  * 3. Overall AQI = max(all sub-indices).
  * 4. The pollutant yielding the maximum sub-index is designated the Prominent Pollutant.
  * 5. CRITICAL AUDIT RULE: If minimum criteria are not met, DO NOT publish an official CPCB AQI.
- *    In such cases, `aqi` and `category` MUST be null. Individual valid sub-indices are preserved
- *    and a provisional highest sub-index is provided with explicit limitations.
- * 6. Averaging Period Requirement: Official CPCB sub-indices require a minimum of 16 hours of
- *    monitoring data out of 24 hours. Real-time/hourly readings represent real-time proxies.
+ *    In such cases, `officialAqi` and `officialCategory` MUST be null.
+ * 6. Averaging Period Requirement: Official statutory CPCB NAQI requires in-situ physical ground station
+ *    monitoring with minimum 16 hours of continuous data over 24 hours (8 hours for CO/O3).
+ * 7. Model Separation: Gridded numerical composition forecasts (e.g. Copernicus CAMS Global ~45 km)
+ *    MUST NOT be presented as official CPCB NAQI. They are reported as Indicative Breakpoint Estimates.
  */
 export function calculateCpcbAqi(
-  pollutants: Partial<Record<PollutantKey, number>>
+  pollutants: Partial<Record<PollutantKey, number>>,
+  options?: {
+    isGroundStation?: boolean;
+    hasSufficientAveraging?: boolean;
+  }
 ): CpcbCalculationResult {
+  // Pure algorithm calls default to ground station with averaging for statutory testing,
+  // while external model providers (like Open-Meteo CAMS) explicitly pass isGroundStation: false.
+  const isGround = options?.isGroundStation ?? true;
+  const hasAveraging = options?.hasSufficientAveraging ?? (isGround ? true : false);
+
   const subIndices: Record<PollutantKey, number | null> = {
     pm25: null,
     pm10: null,
@@ -118,30 +128,68 @@ export function calculateCpcbAqi(
     }
   }
 
-  const meetsOfficialCriteria = validPollutantCount >= 3 && hasParticulate;
+  const meetsOfficialCriteria = isGround && hasAveraging && validPollutantCount >= 3 && hasParticulate;
 
   let criteriaExplanation = '';
+  let indexTypeLabel: CpcbCalculationResult['indexTypeLabel'];
+  let officialAqi: number | null = null;
+  let officialCategory: CpcbCategory | null = null;
+  let indicativeIndex: number | null = null;
+  let indicativeCategory: CpcbCategory | null = null;
+
   if (validPollutantCount === 0) {
     criteriaExplanation = 'No valid pollutant measurements available. Official CPCB NAQI cannot be calculated.';
-  } else if (!meetsOfficialCriteria) {
+    indexTypeLabel = isGround
+      ? 'Official CPCB NAQI Unavailable (Insufficient Criteria)'
+      : 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)';
+  } else if (isGround) {
     if (!hasParticulate) {
       criteriaExplanation =
         'Official Indian CPCB NAQI cannot be published: CPCB guidelines strictly require particulate matter monitoring (PM2.5 or PM10). Showing individual pollutant sub-indices only.';
-    } else {
+      indexTypeLabel = 'Official CPCB NAQI Unavailable (Insufficient Criteria)';
+      indicativeIndex = maxSubIndex >= 0 ? maxSubIndex : null;
+      indicativeCategory = indicativeIndex !== null ? getCategoryFromAqi(indicativeIndex) : null;
+    } else if (validPollutantCount < 3) {
       criteriaExplanation = `Official Indian CPCB NAQI cannot be published: CPCB guidelines strictly require at least 3 monitored pollutants with minimum 1 particulate indicator (PM2.5/PM10). Only ${validPollutantCount} pollutant(s) available. Showing individual pollutant sub-indices only.`;
+      indexTypeLabel = 'Official CPCB NAQI Unavailable (Insufficient Criteria)';
+      indicativeIndex = maxSubIndex >= 0 ? maxSubIndex : null;
+      indicativeCategory = indicativeIndex !== null ? getCategoryFromAqi(indicativeIndex) : null;
+    } else if (!hasAveraging) {
+      criteriaExplanation =
+        'Official Indian CPCB NAQI requires minimum 16 hours of monitored data for 24-hr averaging periods. Real-time telemetry does not meet statutory 16-hr averaging criteria.';
+      indexTypeLabel = 'Official CPCB NAQI Unavailable (Insufficient Criteria)';
+      indicativeIndex = maxSubIndex >= 0 ? maxSubIndex : null;
+      indicativeCategory = indicativeIndex !== null ? getCategoryFromAqi(indicativeIndex) : null;
+    } else {
+      criteriaExplanation = `Officially compliant with CPCB NAQI standard (${validPollutantCount} monitored pollutants including particulate matter from verified ground station with regulatory averaging).`;
+      indexTypeLabel = 'Official CPCB NAQI (Regulatory)';
+      officialAqi = maxSubIndex;
+      officialCategory = getCategoryFromAqi(maxSubIndex);
     }
   } else {
-    criteriaExplanation = `Officially compliant with CPCB NAQI standard (${validPollutantCount} monitored pollutants including particulate matter). Note: Real-time calculation uses hourly concentration as a proxy for the official 24-hr/8-hr averaging standard.`;
+    // Atmospheric composition model forecast (e.g. Open-Meteo CAMS Global)
+    criteriaExplanation =
+      'Numerical atmospheric composition forecast from Copernicus CAMS Global model (~45 km grid). CPCB breakpoint sub-indices are provided for indicative household guidance only and do NOT constitute an official regulatory CPCB NAQI (which requires in-situ continuous 24-hr/8-hr monitoring with >=16 hours of sensor data).';
+    indexTypeLabel = 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)';
+    indicativeIndex = maxSubIndex >= 0 ? maxSubIndex : null;
+    indicativeCategory = indicativeIndex !== null ? getCategoryFromAqi(indicativeIndex) : null;
   }
 
   const provisionalAqi = maxSubIndex >= 0 ? maxSubIndex : null;
   const provisionalCategory = provisionalAqi !== null ? getCategoryFromAqi(provisionalAqi) : null;
 
   return {
-    aqi: meetsOfficialCriteria ? maxSubIndex : null,
-    category: meetsOfficialCriteria && maxSubIndex >= 0 ? getCategoryFromAqi(maxSubIndex) : null,
+    officialAqi,
+    officialCategory,
+    indicativeIndex,
+    indicativeCategory,
+    // Backward compatibility aliases
+    aqi: officialAqi !== null ? officialAqi : null,
+    category: officialCategory !== null ? officialCategory : null,
     provisionalAqi,
     provisionalCategory,
+    isOfficialRegulatory: meetsOfficialCriteria,
+    indexTypeLabel,
     prominentPollutant: prominentKey
       ? {
           key: prominentKey,

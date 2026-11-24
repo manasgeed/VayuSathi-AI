@@ -5,8 +5,8 @@ import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
 export class OpenMeteoProvider implements IAirQualityProvider {
   readonly id = 'open-meteo';
-  readonly displayName = 'Open-Meteo (Copernicus CAMS Atmospheric Model)';
-  readonly attribution = 'European Centre for Medium-Range Weather Forecasts (ECMWF) / CAMS & Open-Meteo';
+  readonly displayName = 'Open-Meteo & Copernicus CAMS Global (ECMWF)';
+  readonly attribution = 'Copernicus Atmosphere Monitoring Service (CAMS Global IFS-AER) & Open-Meteo';
   readonly website = 'https://open-meteo.com/en/docs/air-quality-api';
 
   isAvailable(): boolean {
@@ -73,15 +73,24 @@ export class OpenMeteoProvider implements IAirQualityProvider {
     const rawCoMg = typeof current.carbon_monoxide === 'number' ? current.carbon_monoxide / 1000 : undefined;
     const rawO3 = typeof current.ozone === 'number' ? current.ozone : undefined;
 
-    // Calculate Indian CPCB NAQI
-    const calculatedAqi = calculateCpcbAqi({
-      pm25: rawPm25,
-      pm10: rawPm10,
-      no2: rawNo2,
-      so2: rawSo2,
-      co: rawCoMg !== undefined ? Math.round(rawCoMg * 100) / 100 : undefined,
-      o3: rawO3,
-    });
+    // Calculate Indian CPCB NAQI Breakpoint Sub-indices
+    // CAMS Global is a numerical atmospheric composition forecast (~45 km resolution).
+    // It is explicitly marked as non-ground-station to yield an Indicative Breakpoint Estimate,
+    // not an official regulatory CPCB NAQI.
+    const calculatedAqi = calculateCpcbAqi(
+      {
+        pm25: rawPm25,
+        pm10: rawPm10,
+        no2: rawNo2,
+        so2: rawSo2,
+        co: rawCoMg !== undefined ? Math.round(rawCoMg * 100) / 100 : undefined,
+        o3: rawO3,
+      },
+      {
+        isGroundStation: false,
+        hasSufficientAveraging: false,
+      }
+    );
 
     // Build pollutant readings dictionary
     const buildReading = (
@@ -102,7 +111,7 @@ export class OpenMeteoProvider implements IAirQualityProvider {
           unit === 'mg/m³' ? Math.round(concentration * 100) / 100 : Math.round(concentration * 10) / 10,
         unit,
         averagingPeriod: meta.averagingPeriod,
-        averagingNote: 'Real-time hourly atmospheric assimilation proxy for official averaging period.',
+        averagingNote: 'CAMS Global 3-hourly atmospheric composition forecast step.',
         subIndex: sub ? sub.subIndex : null,
         category: sub ? sub.category : null,
         healthImpact: sub ? CPCB_CATEGORIES[sub.category].healthStatement : 'No sub-index available.',
@@ -127,18 +136,20 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       id: `cams-${lat.toFixed(3)}-${lon.toFixed(3)}-${Date.now()}`,
       provider: this.displayName,
       providerWebsite: this.website,
-      dataType: 'model-atmospheric-reanalysis',
+      attributionText: 'Copernicus Atmosphere Monitoring Service (CAMS Global) & Open-Meteo',
+      dataType: 'cams-global-forecast',
       stationName: locationName
-        ? `${locationName} CAMS Atmospheric Grid (Lat ${lat.toFixed(2)}°, Lon ${lon.toFixed(2)}°)`
-        : `Atmospheric Grid (Lat ${lat.toFixed(3)}°, Lon ${lon.toFixed(3)}°)`,
+        ? `${locationName} CAMS Global Forecast Grid (Lat ${lat.toFixed(2)}°, Lon ${lon.toFixed(2)}°)`
+        : `CAMS Global Forecast Grid (Lat ${lat.toFixed(3)}°, Lon ${lon.toFixed(3)}°)`,
       locationName: locationName || `Coordinates (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
       coordinates: {
         latitude: lat,
         longitude: lon,
       },
+      spatialResolution: '~45 km (0.4°) CAMS Global Grid',
+      modelUpdateCycle: 'Three-hourly forecast steps, ~12-hour assimilation update cycle',
       spatialLimitation:
-        'Gridded Eulerian atmospheric model (~11 km resolution); represents spatial area concentration rather than micro-local roadside sensor.',
-      modelResolution: '~11 km ECMWF CAMS Regional Grid',
+        'Gridded numerical atmospheric composition forecast (~45 km resolution) from ECMWF CAMS Global IFS-AER model. Represents regional column-averaged atmospheric concentrations, not micro-local roadside or street-canyon sensor readings.',
       observationTime: observationIso,
       retrievalTime,
       freshnessStatus: freshness.status,
@@ -148,7 +159,7 @@ export class OpenMeteoProvider implements IAirQualityProvider {
         ? {
             value: current.european_aqi,
             scaleName: 'European AQI (EAQI - Model Reported)',
-            note: 'Native European AQI reported directly by the provider. Distinct from the Indian CPCB NAQI calculated above by VayuSathi.',
+            note: 'Native European AQI reported directly by the numerical model. Distinct from Indian CPCB NAQI breakpoints.',
           }
         : undefined,
       pollutants,

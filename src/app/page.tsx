@@ -238,8 +238,8 @@ export default function HomeDashboard() {
             <PollutantGrid data={aqData} lang={lang} t={t} />
 
             <CpcbScaleGuide
-              currentAqi={aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 0}
-              currentCategory={aqData.calculatedAqi.category ?? aqData.calculatedAqi.provisionalCategory ?? 'Good'}
+              currentAqi={aqData.calculatedAqi.officialAqi ?? aqData.calculatedAqi.indicativeIndex ?? aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 0}
+              currentCategory={aqData.calculatedAqi.officialCategory ?? aqData.calculatedAqi.indicativeCategory ?? aqData.calculatedAqi.category ?? aqData.calculatedAqi.provisionalCategory ?? 'Good'}
               lang={lang}
               t={t}
             />

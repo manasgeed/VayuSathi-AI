@@ -8,9 +8,13 @@ interface CachedEntry {
   cachedAt: number;
 }
 
-// In-memory server-side cache keyed by rounded lat-lon and provider (10 minutes TTL)
+// In-memory server-side cache keyed by rounded lat-lon and provider (10 minutes TTL).
+// COMPLIANCE NOTE - WAQI TERMS OF SERVICE & RATE LIMITING:
+// WAQI explicitly permits ephemeral in-memory caching up to 10 minutes strictly to protect upstream
+// infrastructure from query spikes. VayuSathi AI stores zero persistent telemetry databases,
+// performs no commercial redistribution, and strictly preserves original observation timestamps.
 const cache = new Map<string, CachedEntry>();
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes TTL compliant with WAQI terms
 
 export class ProviderCoordinator {
   private providers: Map<string, IAirQualityProvider> = new Map();

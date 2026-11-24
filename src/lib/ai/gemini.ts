@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 import { AirQualityData } from '../aqi/types';
 import { HouseholdProfile } from '../store/household';
 import { AiAssistantResponse, aiResponseSchema } from './types';
@@ -18,23 +18,24 @@ export async function askVayuSathiAssistant(params: {
     return generateDeterministicAiResponse(query, aqData, profile);
   }
 
-  // Use environment-configured model or modern supported default
-  const modelName = process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash';
+  // Official default stable model identifier: gemini-3.8-flash (configurable via GEMINI_MODEL)
+  const modelName = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
+    const ai = new GoogleGenAI({ apiKey });
+    const prompt = buildContextualUserPrompt(query, aqData, profile, modelName);
+
+    const response = await ai.models.generateContent({
       model: modelName,
-      systemInstruction: buildSystemPrompt(),
-      generationConfig: {
+      contents: prompt,
+      config: {
+        systemInstruction: buildSystemPrompt(),
         responseMimeType: 'application/json',
         temperature: 0.2, // Low temperature for high factual precision and grounding
       },
     });
 
-    const prompt = buildContextualUserPrompt(query, aqData, profile, modelName);
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
+    const responseText = response.text;
 
     if (!responseText) {
       throw new Error('Gemini returned an empty response.');

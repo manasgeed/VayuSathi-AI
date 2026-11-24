@@ -29,8 +29,10 @@ describe('Server API Routes & Validation Defense', () => {
 
       const json = await res.json();
       expect(json.success).toBe(true);
-      expect(json.data.dataType).toBe('model-atmospheric-reanalysis');
-      expect(json.data.calculatedAqi).toBeDefined();
+      expect(json.data.dataType).toBe('cams-global-forecast');
+      expect(json.data.spatialResolution).toContain('~45 km');
+      expect(json.data.calculatedAqi.isOfficialRegulatory).toBe(false);
+      expect(json.data.calculatedAqi.indicativeIndex).toBeDefined();
     });
   });
 

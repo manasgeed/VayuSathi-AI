@@ -9,8 +9,8 @@ export function generateDeterministicAiResponse(
 ): AiAssistantResponse {
   const query = userQuery.toLowerCase();
   const cpcb = aqData.calculatedAqi;
-  const aqi = cpcb.aqi !== null ? cpcb.aqi : (cpcb.provisionalAqi ?? 0);
-  const category = cpcb.category || cpcb.provisionalCategory || 'Moderate';
+  const aqi = cpcb.officialAqi ?? cpcb.indicativeIndex ?? cpcb.aqi ?? cpcb.provisionalAqi ?? 0;
+  const category = cpcb.officialCategory ?? cpcb.indicativeCategory ?? cpcb.category ?? cpcb.provisionalCategory ?? 'Moderate';
   const pm25 = aqData.pollutants.pm25?.concentration ?? 0;
   const prominent = cpcb.prominentPollutant?.name ?? 'Particulate Matter';
 

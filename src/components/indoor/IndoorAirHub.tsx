@@ -34,7 +34,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
   });
 
   const cadrResult = calculateRoomCadr(dimensions);
-  const outdoorAqi = aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 100;
+  const outdoorAqi = aqData.calculatedAqi.officialAqi ?? aqData.calculatedAqi.indicativeIndex ?? aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 100;
 
   // Window opening decision based on live outdoor AQI
   const getWindowAdvice = () => {
@@ -267,7 +267,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Real-time ventilation decisions grounded in current outdoor telemetry ({outdoorAqi} -{' '}
-              {aqData.calculatedAqi.category || aqData.calculatedAqi.provisionalCategory || 'Moderate'}).
+              {aqData.calculatedAqi.officialCategory || aqData.calculatedAqi.indicativeCategory || aqData.calculatedAqi.category || aqData.calculatedAqi.provisionalCategory || 'Moderate'}).
             </p>
           </div>
           <span

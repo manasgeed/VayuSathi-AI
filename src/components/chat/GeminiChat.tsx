@@ -32,11 +32,18 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
   lang,
   t,
 }) => {
+  const cpcb = aqData.calculatedAqi;
+  const currentAqi = cpcb.officialAqi ?? cpcb.indicativeIndex ?? cpcb.aqi ?? cpcb.provisionalAqi ?? 50;
+  const currentCat = cpcb.officialCategory ?? cpcb.indicativeCategory ?? cpcb.category ?? cpcb.provisionalCategory ?? 'Moderate';
+  const statusLabel = cpcb.isOfficialRegulatory
+    ? 'live CPCB ground station monitoring'
+    : 'Copernicus CAMS atmospheric composition feed';
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome-msg',
       sender: 'assistant',
-      content: `Namaste! I am VayuSathi AI. I have synchronized with live CPCB monitoring in ${aqData.locationName} (AQI: ${aqData.calculatedAqi.aqi} - ${aqData.calculatedAqi.category}) and your household profile for ${profile.name}. How can I assist your family today?`,
+      content: `Namaste! I am VayuSathi AI. I have synchronized with ${statusLabel} for ${aqData.locationName} (Index: ${currentAqi} - ${currentCat}) and your household profile for ${profile.name}. How can I assist your family today?`,
       timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

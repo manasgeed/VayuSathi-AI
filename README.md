@@ -24,10 +24,11 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 - **Zero Fabricated Numbers:** Unlike naive wrappers, VayuSathi AI **never** uses mock or hardcoded pollution numbers as live data, and strictly prevents Gemini from inventing AQI measurements.
 - **CPCB NAQI Breakpoint Engine:** Computes Indian sub-indices for PM2.5, PM10, NO₂, SO₂, CO, O₃, and NH₃ following the official CPCB standard (October 2014).
 - **Strict Compliance Rules Enforced:** Follows CPCB NAQI criteria: at least 3 monitored pollutants with at least one particulate matter indicator (PM2.5 or PM10). If insufficient pollutants exist, **official CPCB AQI is NOT published**; instead, individual valid pollutant sub-indices and a provisional reference index are provided with transparent limitation notices.
-- **Atmospheric Model vs Ground Station Distinction:** Explicitly distinguishes between **Model-Based Atmospheric Reanalysis (Copernicus CAMS)** (~11 km regional grid) and **In-Situ Ground Station Monitors (CPCB / State Pollution Control Boards)**.
-- **Timestamp Separation:** Clearly separates **Observation Timestamp** (when the sensor or model recorded the air condition) from **Server Retrieval Timestamp**.
+- **Atmospheric Model vs Ground Station Distinction:** Explicitly distinguishes between **CAMS Global Numerical Atmospheric Forecast (Copernicus / ECMWF)** (~45 km / 0.4° regional grid) and **In-Situ Ground Station Monitors (CPCB / State Pollution Control Boards)**.
+- **Regulatory CPCB NAQI vs Indicative Model Forecast Separation:** Strictly separates **Official CPCB NAQI (Regulatory)** (which statutory standard requires in-situ physical ground monitoring with ≥16 hours of continuous data over 24 hours across ≥3 pollutants including PM2.5/PM10) from an **Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)** when using gridded numerical model forecasts. Instantaneous model outputs are never misrepresented as official regulatory station readings.
+- **Timestamp Separation:** Clearly separates **Observation/Forecast Valid Timestamp** (when the sensor or model recorded the air condition) from **Server Retrieval Timestamp**.
 - **Data Freshness Engine:** Categorizes readings into *Live & Fresh* (< 2.5 hours), *Delayed Feed* (2.5 to 6 hours), and *Stale/Historical* (> 6 hours).
-- **Scale Distinction:** Explicitly distinguishes provider-reported indices (such as European EAQI) from the calculated Indian CPCB NAQI.
+- **Scale Distinction:** Explicitly distinguishes provider-reported indices (such as European EAQI or US EPA AQI) from the calculated Indian CPCB NAQI.
 
 ### 2. Intelligent Onboarding & Household Vulnerability Profiling
 - **Location Coverage:** Seamless search across Indian cities, districts, localities, and 6-digit postal PIN codes (via Postal PIN API + Open-Meteo Geocoding), plus 1-click GPS device location.
@@ -64,7 +65,7 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ### 6. Gemini GenAI Conversational Assistant with Structured Validation (Feature 6)
 - **Anti-Hallucination Pipeline:** Prepares verified, normalized environmental telemetry and household context before invoking Gemini.
-- **Configurable Model:** Configurable via `GEMINI_MODEL` (default: `gemini-2.0-flash` or `gemini-1.5-flash`).
+- **Configurable Model & Modern SDK:** Migrated to official `@google/genai` SDK; model configurable via `GEMINI_MODEL` (default: `gemini-3.8-flash`).
 - **Structured Output:** Strictly enforced using Zod schemas (`answer`, `keyActions`, `affectedMembers`, `scientificReasoning`, `limitations`, `groundedDataUsed`).
 - **High-Precision Deterministic Fallback:** If `GEMINI_API_KEY` is not provided or network fails, VayuSathi automatically activates an offline expert reasoning engine that answers questions with full scientific rigor, transparently tagged as `deterministic-fallback`.
 - **Server-Side Security:** Zero API keys exposed to browser bundles.
@@ -97,9 +98,9 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
     ┌───────────┴───────────┐                 │
     ▼                       ▼                 ▼
 ┌─────────────────┐ ┌───────────────┐ ┌─────────────────────┐
-│ OpenMeteo /     │ │ WAQI / CPCB   │ │ Google Gemini SDK   │
-│ Copernicus CAMS │ │ Ground Sensor │ │ (gemini-2.0-flash)  │
-│ Atmospheric API │ │ Station Feed  │ │ + Structured Zod    │
+│ OpenMeteo /     │ │ WAQI / CPCB   │ │ Google GenAI SDK    │
+│ Copernicus CAMS │ │ Ground Sensor │ │ (gemini-3.8-flash)  │
+│ Global ~45km API│ │ Station Feed  │ │ + Structured Zod    │
 └─────────────────┘ └───────────────┘ └──────────┬──────────┘
                                                  │ Fallback
                                                  ▼
@@ -174,7 +175,7 @@ Edit `.env.local`:
 # Optional: Google Gemini API Key for dynamic GenAI reasoning
 # Get a free API key at: https://aistudio.google.com/
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3.8-flash
 
 # Optional: WAQI API Token for direct CPCB station cross-referencing
 WAQI_API_TOKEN=

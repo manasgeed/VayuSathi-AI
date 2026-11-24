@@ -35,9 +35,9 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
   t,
 }) => {
   const cpcb = data.calculatedAqi;
-  const isOfficial = cpcb.meetsOfficialCriteria && cpcb.aqi !== null;
-  const displayAqi = isOfficial ? cpcb.aqi : cpcb.provisionalAqi;
-  const activeCategory = isOfficial ? cpcb.category : cpcb.provisionalCategory;
+  const isOfficial = cpcb.isOfficialRegulatory;
+  const displayAqi = isOfficial ? cpcb.officialAqi : (cpcb.indicativeIndex ?? cpcb.provisionalAqi);
+  const activeCategory = isOfficial ? cpcb.officialCategory : (cpcb.indicativeCategory ?? cpcb.provisionalCategory);
   const categoryMeta = activeCategory ? CPCB_CATEGORIES[activeCategory] : CPCB_CATEGORIES.Moderate;
 
   const formatIST = (isoString: string) => {
@@ -76,12 +76,12 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
   const getDataTypeBadge = () => {
     if (data.dataType === 'ground-station-observation') {
       return {
-        label: 'In-Situ Ground Station (CPCB Network)',
+        label: 'In-Situ Ground Station (CPCB / CAAQMS Network)',
         badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
       };
     }
     return {
-      label: 'Model Atmospheric Reanalysis (Copernicus CAMS)',
+      label: 'Model Atmospheric Composition Forecast (Copernicus CAMS Global ~45 km)',
       badgeClass: 'bg-blue-50 text-blue-900 border-blue-300',
     };
   };
@@ -143,7 +143,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
         {/* Left Column: Big AQI Number & Category */}
         <div className="lg:col-span-5 flex flex-col items-center sm:items-start">
           <div className="text-xs uppercase font-bold text-slate-500 tracking-wider mb-1">
-            {isOfficial ? t.aqi.cpcbAqi : 'Provisional Particulate Sub-Index'}
+            {isOfficial ? 'Official CPCB NAQI (Regulatory)' : 'Indicative CPCB Breakpoint Estimate'}
           </div>
 
           <div className="flex items-baseline gap-3">
@@ -161,7 +161,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
                 {activeCategory ? (lang === 'hi' ? categoryMeta.labelHi : categoryMeta.label) : 'N/A'}
               </span>
               <span className="text-[11px] text-slate-500 mt-1">
-                {isOfficial ? 'CPCB NAQI (0 – 500)' : 'Sub-Index Proxy'}
+                {isOfficial ? 'Statutory CPCB Scale (0 – 500)' : 'Non-Regulatory Model Forecast Proxy'}
               </span>
             </div>
           </div>
@@ -205,13 +205,31 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
             </p>
           </div>
 
-          {/* Spatial Limitation Disclosure */}
-          {data.spatialLimitation && (
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-1.5">
+          {/* Spatial Limitation & Model Specs */}
+          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
+            <div className="flex items-start gap-1.5">
               <Layers className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
               <span>
-                <strong>Spatial Specification:</strong> {data.spatialLimitation}
+                <strong>Spatial Specification:</strong> {data.spatialResolution || '~45 km Grid'} • {data.dataType === 'ground-station-observation' ? 'In-situ Point Sensor' : 'Numerical Composition Forecast'}
               </span>
+            </div>
+            {data.modelUpdateCycle && (
+              <div className="text-[10px] text-slate-500 ml-5">
+                Update Cycle: {data.modelUpdateCycle}
+              </div>
+            )}
+            {data.spatialLimitation && (
+              <div className="text-[11px] text-slate-500 ml-5">
+                {data.spatialLimitation}
+              </div>
+            )}
+          </div>
+
+          {/* Provider Reported Native AQI (if available) */}
+          {data.providerReportedAqi && (
+            <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900">
+              <span className="font-semibold">{data.providerReportedAqi.scaleName}:</span> {data.providerReportedAqi.value}
+              <p className="text-[10px] text-indigo-700 mt-0.5">{data.providerReportedAqi.note}</p>
             </div>
           )}
 
@@ -261,7 +279,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
               <Database className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
               <div>
                 <div>
-                  Provider: <strong className="text-slate-700">{data.provider}</strong>
+                  Attribution: <strong className="text-slate-700">{data.attributionText || data.provider}</strong>
                 </div>
                 {data.providerWebsite && (
                   <a
