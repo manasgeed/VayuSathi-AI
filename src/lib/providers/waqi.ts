@@ -3,20 +3,70 @@ import { AirQualityData, PollutantKey, PollutantReading } from '../aqi/types';
 import { calculateCpcbAqi, calculateSubIndex, evaluateFreshness } from '../aqi/cpcb';
 import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
+/**
+ * Inverts a US EPA AQI (NowCast 0-500) sub-index reported by WAQI `iaqi`
+ * back into approximate concentration (µg/m³) for indicative CPCB breakpoint comparison.
+ *
+ * US EPA PM2.5 (2024 EPA Breakpoints, µg/m³):
+ * 0-50: 0.0-9.0 | 51-100: 9.1-35.4 | 101-150: 35.5-55.4 | 151-200: 55.5-125.4
+ * 201-300: 125.5-225.4 | 301-400: 225.5-325.4 | 401-500: 325.5-500.4
+ */
+function invertUsEpaPm25Iaqi(iaqi: number): number | undefined {
+  if (typeof iaqi !== 'number' || isNaN(iaqi) || iaqi < 0) return undefined;
+  const clamped = Math.min(500, iaqi);
+  const ranges: Array<[number, number, number, number]> = [
+    [0, 50, 0.0, 9.0],
+    [51, 100, 9.1, 35.4],
+    [101, 150, 35.5, 55.4],
+    [151, 200, 55.5, 125.4],
+    [201, 300, 125.5, 225.4],
+    [301, 400, 225.5, 325.4],
+    [401, 500, 325.5, 500.4],
+  ];
+  for (const [iLow, iHigh, cLow, cHigh] of ranges) {
+    if (clamped <= iHigh) {
+      return Math.round((cLow + ((clamped - iLow) / (iHigh - iLow)) * (cHigh - cLow)) * 10) / 10;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Inverts US EPA PM10 IAQI (0-500) back into approximate concentration (µg/m³).
+ */
+function invertUsEpaPm10Iaqi(iaqi: number): number | undefined {
+  if (typeof iaqi !== 'number' || isNaN(iaqi) || iaqi < 0) return undefined;
+  const clamped = Math.min(500, iaqi);
+  const ranges: Array<[number, number, number, number]> = [
+    [0, 50, 0, 54],
+    [51, 100, 55, 154],
+    [101, 150, 155, 254],
+    [151, 200, 255, 354],
+    [201, 300, 355, 424],
+    [301, 400, 425, 504],
+    [401, 500, 505, 604],
+  ];
+  for (const [iLow, iHigh, cLow, cHigh] of ranges) {
+    if (clamped <= iHigh) {
+      return Math.round((cLow + ((clamped - iLow) / (iHigh - iLow)) * (cHigh - cLow)) * 10) / 10;
+    }
+  }
+  return undefined;
+}
+
 export class WaqiProvider implements IAirQualityProvider {
   readonly id = 'waqi';
   readonly displayName = 'World Air Quality Index (WAQI) / Ground Monitoring Stations';
-  readonly attribution = 'Central Pollution Control Board (CPCB) / State PCBs via WAQI Project';
+  readonly attribution = 'World Air Quality Index Project (waqi.info) & Originating Environmental Agencies';
   readonly website = 'https://waqi.info/';
 
-  private token: string | undefined;
-
-  constructor() {
-    this.token = process.env.WAQI_API_TOKEN;
+  private getToken(): string | undefined {
+    const token = process.env.WAQI_API_TOKEN?.trim();
+    return token && token.length > 0 ? token : undefined;
   }
 
   isAvailable(): boolean {
-    return Boolean(this.token && this.token.trim().length > 0);
+    return Boolean(this.getToken());
   }
 
   async fetchAirQuality(
@@ -24,69 +74,78 @@ export class WaqiProvider implements IAirQualityProvider {
     lon: number,
     locationName?: string
   ): Promise<AirQualityData> {
-    if (!this.token) {
+    const token = this.getToken();
+    if (!token) {
       throw new Error('WAQI_API_TOKEN is not configured.');
     }
 
-    const url = `https://api.waqi.info/feed/geo:${lat};${lon}/?token=${this.token}`;
+    const url = `https://api.waqi.info/feed/geo:${lat};${lon}/?token=${encodeURIComponent(token)}`;
     const retrievalTime = new Date().toISOString();
 
-    const response = await fetch(url, { next: { revalidate: 300 } });
+    // STRICT WAQI COMPLIANCE: cache: 'no-store' disables Next.js Data Cache.
+    // WAQI Terms prohibit redistributing cached or archived API data.
+    const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
-      throw new Error(`WAQI HTTP error: ${response.statusText}`);
+      throw new Error(`WAQI HTTP error: ${response.status} ${response.statusText}`);
     }
 
     const json = await response.json();
     if (json.status !== 'ok' || !json.data) {
-      throw new Error(`WAQI data error: ${json.data || 'Unknown error'}`);
+      const errDetail = typeof json.data === 'string' ? json.data : 'Unknown WAQI API error';
+      throw new Error(`WAQI data error: ${errDetail}`);
     }
 
     const data = json.data;
     const iaqi = data.iaqi || {};
 
-    const rawPm25 = iaqi.pm25?.v;
-    const rawPm10 = iaqi.pm10?.v;
-    const rawNo2 = iaqi.no2?.v;
-    const rawSo2 = iaqi.so2?.v;
-    const rawCo = iaqi.co?.v; // note: WAQI iaqi.co is typically in mg/m³
-    const rawO3 = iaqi.o3?.v;
-
-    // Inspect official agency attributions from WAQI payload
+    // Extract originating agency attributions & WAQI attribution as mandated by WAQI Terms
     const attributions: Array<{ url?: string; name?: string }> = Array.isArray(data.attributions)
       ? data.attributions
       : [];
-    const attributionNames = attributions.map((a) => a.name || '').filter(Boolean);
-    const isCpcbOrigin = attributionNames.some((n) => /CPCB|Central Pollution Control Board/i.test(n));
-    const isSpcbOrigin = attributionNames.some((n) => /Pollution Control|DPCC|MPCB|UPPCB|KSPCB|TNPCB|WBPCB|RSPCB/i.test(n));
+    const attributionNames = attributions.map((a) => (a.name || '').trim()).filter(Boolean);
+    const nonWaqiNames = attributionNames.filter((n) => !/World Air Quality Index/i.test(n));
 
-    const originatingAgency = isCpcbOrigin
-      ? 'Central Pollution Control Board (CPCB)'
-      : isSpcbOrigin
-      ? attributionNames.find((n) => /Pollution Control|DPCC|MPCB/i.test(n)) || 'State Pollution Control Board'
-      : (attributionNames[0] || 'Local Ground Monitoring Agency');
+    const isCpcbOrigin = nonWaqiNames.some((n) => /CPCB|Central Pollution Control Board/i.test(n));
+    const isSpcbOrigin = nonWaqiNames.some((n) =>
+      /Pollution Control|DPCC|MPCB|UPPCB|KSPCB|TNPCB|WBPCB|RSPCB/i.test(n)
+    );
 
-    const attributionText = `${originatingAgency} via World Air Quality Index (WAQI) Project`;
+    const originatingAgency =
+      nonWaqiNames.length > 0
+        ? nonWaqiNames.join(' & ')
+        : isCpcbOrigin
+        ? 'Central Pollution Control Board (CPCB)'
+        : isSpcbOrigin
+        ? 'State Pollution Control Board'
+        : 'Local Environmental Monitoring Agency';
 
-    // Calculate Indian CPCB NAQI for Ground Station Data
+    const attributionText = `${originatingAgency} via World Air Quality Index Project (waqi.info)`;
+
+    // WAQI `iaqi` values are US-EPA NowCast AQI sub-indices (NOT raw µg/m³ or mg/m³ concentrations).
+    // Invert particulate IAQI back to estimated µg/m³ so CPCB breakpoints never double-convert an index.
+    const estPm25 = typeof iaqi.pm25?.v === 'number' ? invertUsEpaPm25Iaqi(iaqi.pm25.v) : undefined;
+    const estPm10 = typeof iaqi.pm10?.v === 'number' ? invertUsEpaPm10Iaqi(iaqi.pm10.v) : undefined;
+
+    // Because WAQI exposes US-EPA NowCast sub-indices rather than statutory 24-hr raw CPCB averages (>=16 hrs),
+    // `officialAqi` remains null and an Indicative CPCB Breakpoint Estimate is reported alongside native US-EPA AQI.
     const calculatedAqi = calculateCpcbAqi(
       {
-        pm25: typeof rawPm25 === 'number' ? rawPm25 : undefined,
-        pm10: typeof rawPm10 === 'number' ? rawPm10 : undefined,
-        no2: typeof rawNo2 === 'number' ? rawNo2 : undefined,
-        so2: typeof rawSo2 === 'number' ? rawSo2 : undefined,
-        co: typeof rawCo === 'number' ? rawCo : undefined,
-        o3: typeof rawO3 === 'number' ? rawO3 : undefined,
+        pm25: estPm25,
+        pm10: estPm10,
       },
       {
         isGroundStation: true,
-        hasSufficientAveraging: true,
+        hasSufficientAveraging: false,
+        nonRegulatoryLabel: 'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)',
+        criteriaReasonOverride:
+          'Verified physical ground station via WAQI, which provides US-EPA NowCast IAQI sub-indices rather than raw 24-hr/8-hr CPCB concentrations (≥16 hrs). Primary station US-EPA AQI is displayed separately alongside an indicative CPCB particulate equivalent.',
       }
     );
 
-    const buildReading = (
-      key: PollutantKey,
+    const buildInvertedReading = (
+      key: 'pm25' | 'pm10',
       concentration: number | undefined,
-      unit: 'µg/m³' | 'mg/m³'
+      sourceIaqi: number | undefined
     ): PollutantReading | null => {
       if (concentration === undefined || isNaN(concentration) || concentration < 0) {
         return null;
@@ -97,11 +156,10 @@ export class WaqiProvider implements IAirQualityProvider {
         key,
         name: meta.name,
         formula: meta.formula,
-        concentration:
-          unit === 'mg/m³' ? Math.round(concentration * 100) / 100 : Math.round(concentration * 10) / 10,
-        unit,
+        concentration,
+        unit: 'µg/m³',
         averagingPeriod: meta.averagingPeriod,
-        averagingNote: 'Continuous ground monitor telemetry stream.',
+        averagingNote: `Estimated by inverting WAQI US-EPA IAQI (${sourceIaqi}) to µg/m³; not a raw 24-hr CPCB average.`,
         subIndex: sub ? sub.subIndex : null,
         category: sub ? sub.category : null,
         healthImpact: sub ? CPCB_CATEGORIES[sub.category].healthStatement : 'No sub-index available.',
@@ -109,22 +167,36 @@ export class WaqiProvider implements IAirQualityProvider {
     };
 
     const pollutants: Record<PollutantKey, PollutantReading | null> = {
-      pm25: buildReading('pm25', rawPm25, 'µg/m³'),
-      pm10: buildReading('pm10', rawPm10, 'µg/m³'),
-      no2: buildReading('no2', rawNo2, 'µg/m³'),
-      so2: buildReading('so2', rawSo2, 'µg/m³'),
-      co: buildReading('co', rawCo, 'mg/m³'),
-      o3: buildReading('o3', rawO3, 'µg/m³'),
+      pm25: buildInvertedReading('pm25', estPm25, iaqi.pm25?.v),
+      pm10: buildInvertedReading('pm10', estPm10, iaqi.pm10?.v),
+      // Gaseous WAQI iaqi values are US-EPA sub-indices based on ppm/ppb; omitted here to avoid mixed-scale unit errors.
+      no2: null,
+      so2: null,
+      co: null,
+      o3: null,
       nh3: null,
     };
 
+    const hasParticulateMeasurements =
+      calculatedAqi.officialAqi !== null ||
+      calculatedAqi.indicativeIndex !== null ||
+      calculatedAqi.provisionalAqi !== null;
     const observationIso = data.time?.iso || new Date().toISOString();
     const freshness = evaluateFreshness(observationIso, retrievalTime);
+    const effectiveFreshnessStatus = hasParticulateMeasurements
+      ? freshness.status
+      : 'insufficient-measurements';
+    const effectiveFreshnessNote = hasParticulateMeasurements
+      ? freshness.note
+      : 'Station feed did not include usable PM2.5 or PM10 measurements for CPCB indicative calculation.';
+
+    const primaryAgencyUrl =
+      attributions.find((a) => a.url && !/waqi\.info/i.test(a.url))?.url || this.website;
 
     return {
-      id: `cpcb-ground-${data.idx || Date.now()}`,
+      id: `waqi-ground-${data.idx || Date.now()}`,
       provider: originatingAgency,
-      providerWebsite: attributions[0]?.url || this.website,
+      providerWebsite: primaryAgencyUrl,
       attributionText,
       dataType: 'ground-station-observation',
       stationName: data.city?.name || `${originatingAgency} Monitoring Station`,
@@ -135,25 +207,25 @@ export class WaqiProvider implements IAirQualityProvider {
       },
       spatialResolution: 'Point Sensor (< 50m)',
       spatialLimitation:
-        'Point measurement from physical in-situ continuous ambient air quality monitoring station (CAAQMS); reflects local microclimate at intake height (~3-10m).',
+        'Point measurement from physical in-situ continuous ambient air quality monitoring station (CAAQMS) relayed via WAQI (no server caching/archiving). Reflects local microclimate at intake height.',
       observationTime: observationIso,
       retrievalTime,
-      freshnessStatus: freshness.status,
-      freshnessNote: freshness.note,
+      freshnessStatus: effectiveFreshnessStatus,
+      freshnessNote: effectiveFreshnessNote,
       calculatedAqi,
       providerReportedAqi: typeof data.aqi === 'number'
         ? {
             value: data.aqi,
-            scaleName: 'WAQI Instantaneous Index',
-            note: 'Reported directly by WAQI station feed. Compare with CPCB NAQI calculated by VayuSathi.',
+            scaleName: 'US EPA AQI (WAQI NowCast Instantaneous)',
+            note: `Live reading reported directly by WAQI for ${data.city?.name || 'station'} on the US EPA 0–500 scale (not Indian CPCB NAQI).`,
           }
         : undefined,
       pollutants,
       weather: iaqi.t?.v !== undefined || iaqi.h?.v !== undefined
         ? {
-            temperatureC: iaqi.t?.v,
-            relativeHumidityPct: iaqi.h?.v,
-            windSpeedKmph: iaqi.w?.v ? iaqi.w.v * 3.6 : undefined,
+            temperatureC: typeof iaqi.t?.v === 'number' ? Math.round(iaqi.t.v * 10) / 10 : undefined,
+            relativeHumidityPct: typeof iaqi.h?.v === 'number' ? Math.round(iaqi.h.v) : undefined,
+            windSpeedKmph: typeof iaqi.w?.v === 'number' ? Math.round(iaqi.w.v * 3.6 * 10) / 10 : undefined,
           }
         : undefined,
     };

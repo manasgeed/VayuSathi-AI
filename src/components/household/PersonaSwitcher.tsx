@@ -19,21 +19,21 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
   const personas = [
     {
       key: 'scenarioA',
-      title: 'Scenario A: Children',
+      title: t.personas.scenarioA,
       subtitle: 'Delhi • 4 Members • School Sports',
       icon: Users,
       data: JUDGE_PERSONAS.scenarioA,
     },
     {
       key: 'scenarioB',
-      title: 'Scenario B: Elderly',
+      title: t.personas.scenarioB,
       subtitle: 'Lucknow • Asthma Care • Purifier On',
       icon: ShieldCheck,
       data: JUDGE_PERSONAS.scenarioB,
     },
     {
       key: 'scenarioC',
-      title: 'Scenario C: Commuter',
+      title: t.personas.scenarioC,
       subtitle: 'Mumbai • Solo Bike • High Roadside',
       icon: Briefcase,
       data: JUDGE_PERSONAS.scenarioC,
@@ -55,6 +55,8 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({
           return (
             <button
               key={p.key}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => onSelectPersona(p.data)}
               className={`flex items-start text-left p-2.5 rounded-lg border transition-all ${
                 isActive

@@ -9,7 +9,6 @@ import {
   Moon,
   AlertTriangle,
   Info,
-  CheckCircle,
   Users,
   Compass,
   Shield,
@@ -22,7 +21,7 @@ interface DailyActionPlanProps {
   t: Translations;
 }
 
-export const DailyActionPlan: React.FC<DailyActionPlanProps> = ({ plan, lang, t }) => {
+export const DailyActionPlan: React.FC<DailyActionPlanProps> = ({ plan, lang: _lang, t }) => {
   const [activeWindow, setActiveWindow] = useState<WindowKey>('morning');
 
   const windows: { key: WindowKey; label: string; icon: React.ElementType; count: number }[] = [
@@ -86,14 +85,36 @@ export const DailyActionPlan: React.FC<DailyActionPlanProps> = ({ plan, lang, t 
         </div>
       </div>
 
+      {/* Forecast vs Snapshot Honesty Banner */}
+      <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5 text-xs text-slate-700">
+        <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+        <div>
+          <span className="font-bold text-slate-900">
+            {plan.forecastBasis === 'cams-hourly-forecast'
+              ? 'Hourly Model Basis (CAMS Global ~45 km): '
+              : plan.forecastBasis === 'general-schedule-guidance'
+              ? 'General Diurnal Guidance (No Hourly Forecast): '
+              : 'Unavailable Telemetry Notice: '}
+          </span>
+          <span>{plan.forecastBasisNote}</span>
+        </div>
+      </div>
+
       {/* Window Switcher Tabs */}
-      <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div
+        role="tablist"
+        aria-label="Diurnal time window selector"
+        className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3"
+      >
         {windows.map((w) => {
           const Icon = w.icon;
           const isActive = activeWindow === w.key;
           return (
             <button
               key={w.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveWindow(w.key)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                 isActive

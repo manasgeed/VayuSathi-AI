@@ -25,22 +25,21 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 - **CPCB NAQI Breakpoint Engine:** Computes Indian sub-indices for PM2.5, PM10, NO₂, SO₂, CO, O₃, and NH₃ following the official CPCB standard (October 2014).
 - **Strict Compliance Rules Enforced:** Follows CPCB NAQI criteria: at least 3 monitored pollutants with at least one particulate matter indicator (PM2.5 or PM10). If insufficient pollutants exist, **official CPCB AQI is NOT published**; instead, individual valid pollutant sub-indices and a provisional reference index are provided with transparent limitation notices.
 - **Atmospheric Model vs Ground Station Distinction:** Explicitly distinguishes between **CAMS Global Numerical Atmospheric Forecast (Copernicus / ECMWF)** (~45 km / 0.4° regional grid) and **In-Situ Ground Station Monitors (CPCB / State Pollution Control Boards)**.
-- **Regulatory CPCB NAQI vs Indicative Model Forecast Separation:** Strictly separates **Official CPCB NAQI (Regulatory)** (which statutory standard requires in-situ physical ground monitoring with ≥16 hours of continuous data over 24 hours across ≥3 pollutants including PM2.5/PM10) from an **Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)** when using gridded numerical model forecasts. Instantaneous model outputs are never misrepresented as official regulatory station readings.
-- **Timestamp Separation:** Clearly separates **Observation/Forecast Valid Timestamp** (when the sensor or model recorded the air condition) from **Server Retrieval Timestamp**.
-- **Data Freshness Engine:** Categorizes readings into *Live & Fresh* (< 2.5 hours), *Delayed Feed* (2.5 to 6 hours), and *Stale/Historical* (> 6 hours).
-- **Scale Distinction:** Explicitly distinguishes provider-reported indices (such as European EAQI or US EPA AQI) from the calculated Indian CPCB NAQI.
+- **Regulatory CPCB NAQI vs Indicative Estimate vs Provider Native Separation:** Strictly separates **Official CPCB NAQI (Regulatory)** (≥16 hours continuous ground monitoring across ≥3 pollutants including PM2.5/PM10) from **Indicative CPCB Breakpoint Estimates** and **Provider Native AQI** (EAQI / US-EPA NowCast). Nullable fields remain `null` when unavailable—zero `0`, `50`, `100`, `Good`, or `Moderate` placeholder substitution.
+- **Explicit Availability & Freshness States:** Classifies data into `fresh`, `delayed`, `stale`, `insufficient-measurements`, `location-unavailable`, and `provider-unavailable`, surfacing precautionary guidance whenever live readings are missing or stale.
+- **Timestamp & Scale Separation:** Displays Observation/Forecast Valid Time separately from Server Retrieval Time and identifies AQI scale names explicitly.
 
 ### 2. Intelligent Onboarding & Household Vulnerability Profiling
-- **Location Coverage:** Seamless search across Indian cities, districts, localities, and 6-digit postal PIN codes (via Postal PIN API + Open-Meteo Geocoding), plus 1-click GPS device location.
+- **Location Coverage:** Searches Indian cities, districts, and 6-digit PIN codes (`api.postalpincode.in` + Open-Meteo Geocoding) plus 1-click GPS. If a rural PIN locality resolves without verifiable coordinates, an explicit `Coordinates Unavailable` state is returned rather than substituting an unrelated city.
 - **Family Vulnerability Matrix:** Profiles household member count, presence of children (school commute, outdoor sports), elderly family members (morning park walks), and respiratory sensitivities (Asthma, COPD, Dust Allergies).
 - **Living Context:** Accounts for housing floor, proximity to arterial traffic corridors, and existing purifier CADR.
 - **Local Persistence:** Secure browser local storage with zero unnecessary cloud tracking. Full user control to edit or reset preferences anytime.
 
 ### 3. Personalized Daily Action Planner (Feature 3)
-- Dynamically generates customized action protocols broken into three diurnal windows:
-  - **Morning Window (06:00 – 11:00):** Focuses on thermal inversion traps, elderly walk rescheduling, school bus masking, and keeping windows sealed.
-  - **Afternoon Window (12:00 – 16:00):** Evaluates solar atmospheric mixing, brief cross-ventilation windows, transit decisions, and hydration.
-  - **Evening Window (17:00 – 21:00):** Addresses evening vehicular rush hour, canceling strenuous outdoor sports for children, and bedroom pre-purification sanctuaries.
+- Organizes actionable household routines into **Morning**, **Afternoon**, and **Evening** windows:
+  - Uses Copernicus CAMS Global (~45 km grid) **hourly PM2.5 forecast steps** when available to differentiate diurnal risk across windows.
+  - When only a single snapshot exists (e.g., ground station observation without regional hourly forecast), recommendations are clearly labeled as **General Diurnal Guidance** pairing that snapshot with urban smog timing patterns rather than extrapolated hourly predictions.
+  - Under missing/unavailable telemetry, displays precautionary guidance without assuming clean air or safe ventilation.
 - Every single recommendation details:
   1. *Suggested Action*
   2. *Why it is recommended (physiological and aerosol justification)*
@@ -60,14 +59,16 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ### 5. Sustainable Commute & Exposure Optimizer (Feature 5)
 - **Indian Vehicle Benchmarks:** Uses ARAI (Automotive Research Association of India) and CPCB emissions data for Petrol/Diesel Cars (150g CO₂/km), Two-Wheelers (35g CO₂/km), Carpools (50g CO₂/km), CNG Buses (25g CO₂/km), and Electric Metro Rail (15g CO₂/km).
-- **Personal Inhalation Exposure Factor:** Quantifies direct roadside particulate inhalation exposure (derived from Indian commuter exposure studies like Goel et al. and Apte et al., showing two-wheeler riders inhale 3.8x baseline ambient air due to tailpipe proximity, while AC Metro cabins provide an 85%+ exposure reduction).
+- **Personal Inhalation Exposure Factor:** Uses published Indian urban commuter aerosol studies (Goel et al., Apte et al.) as illustrative relative exposure factors comparing two-wheelers (~3.8x ambient background), walking/cycling, buses, enclosed recirculation cars, and filtered Metro cabins.
 - **Equivalent Trees:** Translates monthly carbon savings into mature tree annual sequestration equivalents (~20-21 kg CO₂/tree/year benchmark).
 
-### 6. Gemini GenAI Conversational Assistant with Structured Validation (Feature 6)
-- **Anti-Hallucination Pipeline:** Prepares verified, normalized environmental telemetry and household context before invoking Gemini.
-- **Configurable Model & Modern SDK:** Migrated to official `@google/genai` SDK; model configurable via `GEMINI_MODEL` (default: `gemini-3.8-flash`).
-- **Structured Output:** Strictly enforced using Zod schemas (`answer`, `keyActions`, `affectedMembers`, `scientificReasoning`, `limitations`, `groundedDataUsed`).
-- **High-Precision Deterministic Fallback:** If `GEMINI_API_KEY` is not provided or network fails, VayuSathi automatically activates an offline expert reasoning engine that answers questions with full scientific rigor, transparently tagged as `deterministic-fallback`.
+### 5B. Community Action & RWA Simulation Hub (`Illustrative Local Simulation`)
+- **Colony & RWA Pledges (`src/lib/calculators/community.ts`):** Interactive neighborhood estimation worksheet persisted strictly in browser `localStorage` (no shared neighborhood backend or measured field verification). All CO₂ and PM₂.₅ totals are explicitly labeled as modeled benchmarks.
+- **Bilingual Society Bulletin Generator:** Generates a copy-ready English/Hindi WhatsApp alert grounded in live local station/forecast telemetry (or precautionary wording if telemetry is unavailable).
+
+### 6. Gemini GenAI Conversational Assistant with Server-Side Grounding (Feature 6)
+- **Zero Client AQI Trust (`POST /api/chat`):** Strictly validates `query` (≤800 chars), strict `householdSchema` profile, and coordinates; rejects client-spoofed `aqData` or unexpected properties (`HTTP 400`), enforces `16 KB` body size (`HTTP 413`), and fetches/verifies environmental telemetry independently on the server.
+- **Prompt Injection & Output Validation:** Blocks credential-probing/override attempts, isolates untrusted inputs cleanly, enforces native Gemini `responseSchema` + Zod validation (`@google/genai` SDK, `gemini-3.8-flash` default with `gemini-3.5-flash-lite` backup), and separates nullable `officialCpcbNaqi`, `indicativeCpcbEstimate`, and `providerNativeAqi` fields alongside a deterministic offline fallback engine.
 - **Server-Side Security:** Zero API keys exposed to browser bundles.
 
 ### 7. Judge-Friendly Evaluation Suite
@@ -90,9 +91,9 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
     HTTP GET    ▼                 HTTP POST   ▼
 ┌───────────────────────────┐   ┌───────────────────────────┐
 │     /api/aqi (Server)     │   │    /api/chat (Server)     │
-│  - Input Zod Validation   │   │  - Request Size Limit     │
-│  - 10-Min In-Memory Cache │   │  - Anti-Injection Defense │
-│  - Freshness Evaluator    │   │  - Context Preparation    │
+│  - Input Zod Validation   │   │  - 16KB Cap & Strict Zod  │
+│  - CAMS 10m Cache Only    │   │  - Server Telemetry Fetch │
+│  - WAQI No-Store Relay    │   │  - Prompt Guard & Limits  │
 └───────────────┬───────────┘   └─────────────┬─────────────┘
                 │                             │
     ┌───────────┴───────────┐                 │
@@ -114,40 +115,25 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ## 🧪 Automated Testing Suite
 
-VayuSathi AI includes **31 automated unit and integration tests** across 7 test suites:
+VayuSathi AI includes **75 automated tests across 11 test suites** covering math, geocoding, security, providers, UI rendering, accessibility, and API routes:
 
-1. **CPCB Breakpoints & NAQI Methodology (`src/lib/aqi/__tests__/cpcb.test.ts` - 11 tests):**
-   - Accurate sub-index calculation for PM2.5 across all breakpoints (0 to 500+).
-   - PM10, NO₂, SO₂, CO (µg/m³ to mg/m³ conversion), O₃, and NH₃ sub-indices.
-   - Refusal to publish official NAQI when fewer than 3 pollutants or particulate matter are missing.
-   - Preservation of individual sub-indices and provisional reference.
-   - Data freshness evaluation (fresh, delayed, stale).
-2. **Server API Routes & Validation Defense (`src/app/api/__tests__/api.test.ts` - 7 tests):**
-   - Coordinate validation and 400 error handling on missing/invalid lat-lon.
-   - Live endpoint execution with security headers (`nosniff`, `DENY`).
-   - Geocoding India search and fallback preset handling.
-   - Chat request body validation and request size / DDoS defense (< 1000 characters).
-3. **Modular Data Providers & Caching (`src/lib/providers/__tests__/provider.test.ts` - 2 tests):**
-   - Provider registry and CAMS model attribution validation.
-   - Observation timestamp preservation on cache hits.
-   - Dynamic cache bypass via `refresh=true`.
-4. **Personalized Action Planner (`src/lib/planner/__tests__/planner.test.ts` - 3 tests):**
-   - Differential recommendations between Scenario A (Children), Scenario B (Elderly), and Scenario C (Solo Commuter).
-5. **Indoor Air CADR Engine (`src/lib/calculators/__tests__/cadr.test.ts` - 3 tests):**
-   - Room volume and required CADR calculations against ANSI/AHAM AC-1 standards.
-   - Purifier adequacy rating and 80% PM2.5 clean-down time.
-   - Safe boundary handling for micro/macro spaces.
-6. **Sustainable Commute Calculations (`src/lib/calculators/__tests__/commute.test.ts` - 2 tests):**
-   - ARAI emission factors and CO₂ savings calculations.
-   - Personal particulate inhalation exposure reduction factor.
-7. **Gemini GenAI & Fallback (`src/lib/ai/__tests__/ai.test.ts` - 3 tests):**
-   - Zod schema validation of structured assistant responses.
-   - Strict factual grounding in live CPCB observation data.
-   - Graceful offline fallback behavior.
+1. **CPCB Breakpoints, Availability & Math (`src/lib/aqi/__tests__/cpcb.test.ts` - 15 tests)**
+2. **Modular Data Providers & WAQI Zero-Caching Compliance (`src/lib/providers/__tests__/provider.test.ts` - 3 tests)**
+3. **PIN & City Geocoding Integrity (`src/lib/geocoding/__tests__/geocoding.test.ts` - 2 tests)**
+4. **API Rate Limiter & Prompt Guard (`src/lib/security/__tests__/rateLimit.test.ts` - 6 tests)**
+5. **Server API Routes & Validation Defense (`src/app/api/__tests__/api.test.ts` - 16 tests)**
+6. **Personalized Action Planner (`src/lib/planner/__tests__/planner.test.ts` - 6 tests)**
+7. **Indoor Air CADR Engine (`src/lib/calculators/__tests__/cadr.test.ts` - 3 tests)**
+8. **Sustainable Commute Calculations (`src/lib/calculators/__tests__/commute.test.ts` - 2 tests)**
+9. **Community Simulation & Bulletins (`src/lib/calculators/__tests__/community.test.ts` - 4 tests)**
+10. **Gemini GenAI & Offline Fallback (`src/lib/ai/__tests__/ai.test.ts` - 7 tests)**
+11. **JSDOM UI Rendering, Unavailability States & Accessibility (`src/components/__tests__/ui.test.tsx` - 11 tests)**
 
-Run the test suite with:
+Run lint, tests, and production build:
 ```bash
-npm test
+npm run lint   # oxlint --deny-warnings && tsc --noEmit
+npm test       # vitest run (all 75 tests)
+npm run build
 ```
 
 ---
@@ -200,12 +186,12 @@ npm start
 
 | Evaluation Criterion | Implementation in VayuSathi AI |
 | :--- | :--- |
-| **Code Quality** | Strict TypeScript, Next.js 15 App Router, zero `any` shortcuts in core math, Zod runtime validation, modular services. |
-| **Security** | Zero API keys exposed to browser bundles, strict server-side routing, request length limits (< 1000 chars), defensive headers (`X-Content-Type-Options`, `X-Frame-Options`). |
-| **Efficiency** | In-memory server caching (10 min TTL) with immutable observation timestamps, client-side memoization, minimal external dependencies. |
-| **Testing** | 31 comprehensive Vitest unit & integration tests covering math, providers, caching, planning, and AI validation. |
-| **Accessibility** | High-contrast CPCB category badges, keyboard navigability, screen-reader semantic elements, dual English and Hindi support. |
-| **Problem Statement Alignment** | Directly tackles Challenge 06: Low-emission daily routines, indoor air quality hacks, sustainable commute alternatives, and explainable GenAI decisions. |
+| **Code Quality** | Modular architecture, `oxlint --deny-warnings`, strict `tsc --noEmit`, Zod runtime validation, GitHub CI workflow (`.github/workflows/ci.yml`). See [CODE_QUALITY.md](./CODE_QUALITY.md). |
+| **Security** | Zero browser keys, strict CSP (`connect-src 'self'`), server-side chat AQI fetch, prompt-injection defense, proxy-safe rate limits (`20/min` chat, `60/min` data), WAQI `no-store`. See [SECURITY.md](./SECURITY.md). |
+| **Efficiency** | Inline SVG sparklines (zero chart library bloat), `React.memo`, CAMS 10-min forecast cache. See [EFFICIENCY.md](./EFFICIENCY.md). |
+| **Testing** | 75 Vitest tests across 11 Node & JSDOM suites covering math, geocoding, rate-limits, prompt guard, WAQI compliance, UI unavailability states, accessibility, and API routes. See [TESTING.md](./TESTING.md). |
+| **Accessibility** | Skip-to-content link, `:focus-visible`, ARIA `tablist`/`tab`/`tabpanel`, `.sr-only` chart twins, EN/HI bilingual toggle. See [ACCESSIBILITY.md](./ACCESSIBILITY.md). |
+| **Problem Statement Alignment** | Covers all Challenge 06 pillars: Live WAQI/CAMS + CPCB math, Daily Planner, CADR & IAQ Hacks, Clean Commute, Community Hub, and `@google/genai` Assistant. See [PROBLEM_ALIGNMENT.md](./PROBLEM_ALIGNMENT.md). |
 
 ---
 

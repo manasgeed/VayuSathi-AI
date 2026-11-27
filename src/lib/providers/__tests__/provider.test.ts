@@ -83,4 +83,78 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
 
     fetchSpy.mockRestore();
   });
+
+  it('never caches WAQI responses, preserves originating attribution, and inverts US-EPA PM IAQI accurately', async () => {
+    const prevToken = process.env.WAQI_API_TOKEN;
+    process.env.WAQI_API_TOKEN = 'test-token-placeholder';
+
+    const mockWaqiPayload = {
+      status: 'ok',
+      data: {
+        idx: 2554,
+        aqi: 149,
+        time: { iso: '2026-11-27T15:00:00+05:30' },
+        city: { name: 'Mandir Marg, Delhi, India', geo: [28.6364, 77.201] },
+        attributions: [
+          { url: 'http://dpccairdata.com/', name: 'Delhi Pollution Control Commitee' },
+          { url: 'http://cpcb.nic.in/', name: 'CPCB - India Central Pollution Control Board' },
+          { url: 'https://waqi.info/', name: 'World Air Quality Index Project' },
+        ],
+        iaqi: {
+          pm25: { v: 149 }, // ~55.0 ug/m3 under US-EPA scale, NOT 149 ug/m3
+          pm10: { v: 86 },  // ~125.7 ug/m3 under US-EPA scale
+          co: { v: 6.6 },   // US-EPA CO IAQI, omitted from fake mg/m3 CPCB conversion
+          t: { v: 24.5 },
+          h: { v: 45 },
+        },
+      },
+    };
+
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(mockWaqiPayload), { status: 200 }))
+    );
+
+    const waqiCoordinator = new ProviderCoordinator();
+    const res1 = await waqiCoordinator.fetchAirQuality({
+      lat: 28.6139,
+      lon: 77.209,
+      locationName: 'New Delhi',
+      preferredProvider: 'waqi',
+    });
+
+    expect(res1.isFromCache).toBe(false);
+    expect(res1.data.dataType).toBe('ground-station-observation');
+    expect(res1.data.attributionText).toContain('CPCB');
+    expect(res1.data.attributionText).toContain('World Air Quality Index Project');
+    expect(res1.data.providerReportedAqi?.value).toBe(149);
+    expect(res1.data.providerReportedAqi?.scaleName).toContain('US EPA AQI');
+    // Inverted PM2.5 must be ~55 ug/m3 (not corrupted raw 149 ug/m3)
+    expect(res1.data.pollutants.pm25?.concentration).toBeCloseTo(55, 0);
+    expect(res1.data.pollutants.co).toBeNull();
+    expect(res1.data.calculatedAqi.officialAqi).toBeNull();
+    expect(res1.data.calculatedAqi.isOfficialRegulatory).toBe(false);
+    expect(res1.data.calculatedAqi.indexTypeLabel).toBe(
+      'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)'
+    );
+
+    // Second WAQI request MUST NOT be served from cache (strict WAQI terms compliance)
+    const res2 = await waqiCoordinator.fetchAirQuality({
+      lat: 28.6139,
+      lon: 77.209,
+      locationName: 'New Delhi',
+      preferredProvider: 'waqi',
+    });
+    expect(res2.isFromCache).toBe(false);
+    const waqiCalls = fetchSpy.mock.calls.filter(([u]) => String(u).includes('api.waqi.info'));
+    expect(waqiCalls).toHaveLength(2);
+    expect(waqiCalls[0][1]).toEqual(expect.objectContaining({ cache: 'no-store' }));
+    expect(waqiCalls[1][1]).toEqual(expect.objectContaining({ cache: 'no-store' }));
+
+    fetchSpy.mockRestore();
+    if (prevToken === undefined) {
+      delete process.env.WAQI_API_TOKEN;
+    } else {
+      process.env.WAQI_API_TOKEN = prevToken;
+    }
+  });
 });

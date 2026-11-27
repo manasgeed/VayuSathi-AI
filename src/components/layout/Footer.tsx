@@ -8,7 +8,10 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ t }) => {
   return (
-    <footer className="bg-slate-900 text-slate-300 mt-16 border-t border-slate-800 text-xs">
+    <footer
+      aria-label="Application footer"
+      className="bg-slate-900 text-slate-300 mt-16 border-t border-slate-800 text-xs"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
           {/* Brand & Purpose */}
@@ -35,12 +38,13 @@ export const Footer: React.FC<FooterProps> = ({ t }) => {
                 Air Quality Index standard (Oct 2014) computed mathematically.
               </li>
               <li>
-                • <strong className="text-slate-200">Atmospheric Data:</strong> Copernicus CAMS /
-                ECMWF in-situ & satellite model via Open-Meteo API.
+                • <strong className="text-slate-200">Atmospheric Model:</strong> Copernicus CAMS
+                Global (~45 km grid forecast) via Open-Meteo API.
               </li>
               <li>
-                • <strong className="text-slate-200">Ground Monitors:</strong> Central Pollution
-                Control Board (CPCB) India station feeds.
+                • <strong className="text-slate-200">Ground Monitors:</strong> Agency station feeds
+                (such as CPCB / State PCBs) relayed live without caching via WAQI API when
+                configured.
               </li>
             </ul>
           </div>

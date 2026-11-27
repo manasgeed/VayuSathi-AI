@@ -3,6 +3,54 @@ import { AirQualityData, PollutantKey, PollutantReading } from '../aqi/types';
 import { calculateCpcbAqi, calculateSubIndex, evaluateFreshness } from '../aqi/cpcb';
 import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
+export function extractHourlyForecast(
+  hourlyJson: {
+    time?: string[];
+    pm2_5?: Array<number | null>;
+    pm10?: Array<number | null>;
+  } | undefined,
+  currentTimeStr?: string
+): AirQualityData['hourlyForecast'] {
+  if (!hourlyJson || !Array.isArray(hourlyJson.time) || !Array.isArray(hourlyJson.pm2_5)) {
+    return undefined;
+  }
+
+  let startIdx = 0;
+  if (currentTimeStr) {
+    const curHourPrefix = currentTimeStr.slice(0, 13);
+    const matchIdx = hourlyJson.time.findIndex((t) => t.startsWith(curHourPrefix));
+    if (matchIdx >= 0) startIdx = matchIdx;
+  }
+
+  const points: NonNullable<AirQualityData['hourlyForecast']>['points'] = [];
+  const endIdx = Math.min(hourlyJson.time.length, startIdx + 24);
+
+  for (let i = startIdx; i < endIdx; i++) {
+    const rawTime = hourlyJson.time[i];
+    const pm25Val = hourlyJson.pm2_5[i];
+    const pm10Val = hourlyJson.pm10?.[i];
+    if (typeof rawTime === 'string' && typeof pm25Val === 'number' && !isNaN(pm25Val) && pm25Val >= 0) {
+      const hourPart = rawTime.slice(11, 16) || rawTime;
+      points.push({
+        timeIso: `${rawTime}:00+05:30`,
+        hourLabel: hourPart,
+        pm25: Math.round(pm25Val * 10) / 10,
+        pm10: typeof pm10Val === 'number' && !isNaN(pm10Val) && pm10Val >= 0 ? Math.round(pm10Val * 10) / 10 : Math.round(pm25Val * 1.6 * 10) / 10,
+      });
+    }
+  }
+
+  if (points.length < 3) {
+    return undefined;
+  }
+
+  return {
+    source: 'Copernicus CAMS Global (via Open-Meteo)',
+    spatialResolution: '~45 km (0.4°) Grid Forecast',
+    points,
+  };
+}
+
 export class OpenMeteoProvider implements IAirQualityProvider {
   readonly id = 'open-meteo';
   readonly displayName = 'Open-Meteo & Copernicus CAMS Global (ECMWF)';
@@ -59,13 +107,6 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       }
     }
 
-    // Convert Open-Meteo values to standard units:
-    // PM2.5: µg/m³
-    // PM10: µg/m³
-    // NO2: µg/m³
-    // SO2: µg/m³
-    // CO: Open-Meteo delivers CO in µg/m³. CPCB NAQI standard uses mg/m³. 1 mg/m³ = 1000 µg/m³
-    // O3: µg/m³
     const rawPm25 = typeof current.pm2_5 === 'number' ? current.pm2_5 : undefined;
     const rawPm10 = typeof current.pm10 === 'number' ? current.pm10 : undefined;
     const rawNo2 = typeof current.nitrogen_dioxide === 'number' ? current.nitrogen_dioxide : undefined;
@@ -73,10 +114,6 @@ export class OpenMeteoProvider implements IAirQualityProvider {
     const rawCoMg = typeof current.carbon_monoxide === 'number' ? current.carbon_monoxide / 1000 : undefined;
     const rawO3 = typeof current.ozone === 'number' ? current.ozone : undefined;
 
-    // Calculate Indian CPCB NAQI Breakpoint Sub-indices
-    // CAMS Global is a numerical atmospheric composition forecast (~45 km resolution).
-    // It is explicitly marked as non-ground-station to yield an Indicative Breakpoint Estimate,
-    // not an official regulatory CPCB NAQI.
     const calculatedAqi = calculateCpcbAqi(
       {
         pm25: rawPm25,
@@ -92,7 +129,6 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       }
     );
 
-    // Build pollutant readings dictionary
     const buildReading = (
       key: PollutantKey,
       concentration: number | undefined,
@@ -125,12 +161,20 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       so2: buildReading('so2', rawSo2, 'µg/m³'),
       co: buildReading('co', rawCoMg !== undefined ? Math.round(rawCoMg * 100) / 100 : undefined, 'mg/m³'),
       o3: buildReading('o3', rawO3, 'µg/m³'),
-      nh3: null, // Open-Meteo does not provide NH3 in this stream
+      nh3: null,
     };
 
-    // Parse observation time (Asia/Kolkata timezone format)
+    const hasMeasurements =
+      calculatedAqi.officialAqi !== null ||
+      calculatedAqi.indicativeIndex !== null ||
+      calculatedAqi.provisionalAqi !== null;
     const observationIso = new Date(current.time + ':00+05:30').toISOString();
     const freshness = evaluateFreshness(observationIso, retrievalTime);
+    const effectiveFreshnessStatus = hasMeasurements ? freshness.status : 'insufficient-measurements';
+    const effectiveFreshnessNote = hasMeasurements
+      ? freshness.note
+      : 'Open-Meteo CAMS forecast returned no valid pollutant concentrations for this grid cell.';
+    const hourlyForecast = extractHourlyForecast(aqJson.hourly, current.time);
 
     return {
       id: `cams-${lat.toFixed(3)}-${lon.toFixed(3)}-${Date.now()}`,
@@ -152,8 +196,8 @@ export class OpenMeteoProvider implements IAirQualityProvider {
         'Gridded numerical atmospheric composition forecast (~45 km resolution) from ECMWF CAMS Global IFS-AER model. Represents regional column-averaged atmospheric concentrations, not micro-local roadside or street-canyon sensor readings.',
       observationTime: observationIso,
       retrievalTime,
-      freshnessStatus: freshness.status,
-      freshnessNote: freshness.note,
+      freshnessStatus: effectiveFreshnessStatus,
+      freshnessNote: effectiveFreshnessNote,
       calculatedAqi,
       providerReportedAqi: current.european_aqi
         ? {
@@ -164,6 +208,7 @@ export class OpenMeteoProvider implements IAirQualityProvider {
         : undefined,
       pollutants,
       weather: weatherData,
+      hourlyForecast,
     };
   }
 }

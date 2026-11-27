@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AirQualityData } from '@/lib/aqi/types';
+import { extractSafeAqiMetric } from '@/lib/aqi/cpcb';
 import { HouseholdProfile } from '@/lib/store/household';
 import { ChatMessage, AiAssistantResponse } from '@/lib/ai/types';
 import { Translations, Language } from '@/lib/i18n';
@@ -16,7 +17,6 @@ import {
   Info,
   Database,
   Cpu,
-  Layers,
 } from 'lucide-react';
 
 interface GeminiChatProps {
@@ -32,21 +32,51 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
   lang,
   t,
 }) => {
-  const cpcb = aqData.calculatedAqi;
-  const currentAqi = cpcb.officialAqi ?? cpcb.indicativeIndex ?? cpcb.aqi ?? cpcb.provisionalAqi ?? 50;
-  const currentCat = cpcb.officialCategory ?? cpcb.indicativeCategory ?? cpcb.category ?? cpcb.provisionalCategory ?? 'Moderate';
-  const statusLabel = cpcb.isOfficialRegulatory
-    ? 'live CPCB ground station monitoring'
-    : 'Copernicus CAMS atmospheric composition feed';
+  const safeMetric = extractSafeAqiMetric(aqData);
+  const currentAqi = safeMetric.aqi;
+  const currentCat = safeMetric.category;
+  const statusLabel =
+    aqData.dataType === 'ground-station-observation'
+      ? `ground station telemetry (${aqData.stationName})`
+      : aqData.dataType === 'cams-global-forecast'
+      ? `Copernicus CAMS Global forecast (${aqData.locationName})`
+      : `unavailable environmental status (${aqData.locationName})`;
+
+  const summaryBadgeText =
+    currentAqi !== null && currentCat !== null
+      ? safeMetric.isOfficial
+        ? `Official CPCB NAQI: ${currentAqi} - ${currentCat}`
+        : `Indicative Estimate: ${currentAqi} - ${currentCat}`
+      : `Telemetry Unavailable (${aqData.freshnessStatus})`;
+
+  const buildWelcomeMessage = () =>
+    lang === 'hi'
+      ? `नमस्ते! मैं वायुसाथी AI हूँ। मैंने ${aqData.locationName} की जानकारी (${statusLabel}, ${summaryBadgeText}) और ${profile.name} की पारिवारिक प्रोफ़ाइल के साथ सिंक किया है। आज मैं आपकी कैसे मदद कर सकता हूँ?`
+      : `Namaste! I am VayuSathi AI. I have synchronized with ${statusLabel} (${summaryBadgeText}) and your household profile for ${profile.name}. How can I assist your family today?`;
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome-msg',
       sender: 'assistant',
-      content: `Namaste! I am VayuSathi AI. I have synchronized with ${statusLabel} for ${aqData.locationName} (Index: ${currentAqi} - ${currentCat}) and your household profile for ${profile.name}. How can I assist your family today?`,
+      content: buildWelcomeMessage(),
       timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
+
+  React.useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id === 'welcome-msg') {
+        return [
+          {
+            ...prev[0],
+            content: buildWelcomeMessage(),
+          },
+        ];
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aqData.locationName, aqData.stationName, aqData.dataType, currentAqi, profile.name, lang]);
 
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -72,8 +102,17 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           query: text,
-          aqData,
           profile,
+          ...(profile.location.coordinatesAvailable !== false
+            ? {
+                location: {
+                  latitude: profile.location.latitude,
+                  longitude: profile.location.longitude,
+                  locationName:
+                    aqData.locationName || profile.location.displayName || profile.location.name,
+                },
+              }
+            : {}),
         }),
       });
 
@@ -116,10 +155,16 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
             <div className="text-sm font-bold flex items-center gap-2">
               <span>{t.chat.title}</span>
               <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                Grounded Live
+                {aqData.dataType === 'ground-station-observation'
+                  ? 'Ground Telemetry'
+                  : aqData.dataType === 'cams-global-forecast'
+                  ? 'CAMS Forecast'
+                  : 'Telemetry Unavailable'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">{t.chat.subtitle}</p>
+            <p className="text-[11px] text-slate-400">
+              {aqData.locationName} (Index: {currentAqi} - {currentCat}) • Household: {profile.name}
+            </p>
           </div>
         </div>
       </div>
@@ -213,16 +258,38 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
                     </div>
 
                     {/* Grounded Data Provenance Tag */}
-                    <div className="flex flex-wrap items-center justify-between text-[10px] text-slate-400 pt-2 border-t border-slate-100 gap-2">
+                    <div className="flex flex-wrap items-center justify-between text-[10px] text-slate-500 pt-2 border-t border-slate-100 gap-2">
                       <div className="flex items-center gap-1.5">
-                        <Database className="w-3 h-3 text-slate-400" />
+                        <Database className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>
-                          Grounded in CPCB Station: <strong>{s.groundedDataUsed.station}</strong> (AQI {s.groundedDataUsed.cpcbAqi} - {s.groundedDataUsed.cpcbCategory})
+                          {s.groundedDataUsed.dataType === 'ground-station-observation'
+                            ? 'Server Ground Station:'
+                            : s.groundedDataUsed.dataType === 'cams-global-forecast'
+                            ? 'Server Forecast Grid:'
+                            : 'Environmental Status:'}{' '}
+                          <strong>{s.groundedDataUsed.station}</strong>{' '}
+                          {s.groundedDataUsed.officialCpcbNaqi !== null
+                            ? `(Official CPCB NAQI: ${s.groundedDataUsed.officialCpcbNaqi} — ${s.groundedDataUsed.officialCpcbCategory})`
+                            : s.groundedDataUsed.indicativeCpcbEstimate !== null
+                            ? `(Indicative CPCB Estimate: ${s.groundedDataUsed.indicativeCpcbEstimate} — ${s.groundedDataUsed.indicativeCpcbCategory})`
+                            : `(Index Unavailable — ${s.groundedDataUsed.availabilityStatus})`}
+                          {s.groundedDataUsed.providerNativeAqi !== null &&
+                            ` · Provider Native: ${s.groundedDataUsed.providerNativeAqi} (${s.groundedDataUsed.providerNativeScale})`}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 font-semibold text-slate-500">
-                        <Cpu className="w-3 h-3 text-emerald-600" />
-                        <span>{s.modelUsed}</span>
+                      <div
+                        className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full border ${
+                          s.mode === 'gemini-live'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        <Cpu className="w-3 h-3" />
+                        <span>
+                          {s.mode === 'gemini-live'
+                            ? `Live Gemini AI (${s.modelUsed})`
+                            : `Fallback Engine (${s.modelUsed})`}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -237,7 +304,7 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
         {isLoading && (
           <div className="flex items-center gap-2 text-xs text-slate-500 bg-white p-3 rounded-xl border border-slate-200 max-w-sm shadow-xs">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            <span>Analyzing real-time CPCB measurements and household context...</span>
+            <span>Retrieving server-verified air telemetry and household context...</span>
           </div>
         )}
       </div>

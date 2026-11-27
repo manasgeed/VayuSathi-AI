@@ -114,19 +114,19 @@ export function compareCommuteOptions(
   const practicalGuidance: string[] = [];
   if (currentModeKey === 'twoWheeler' && alternativeModeKey === 'metro') {
     practicalGuidance.push(
-      'Switching from a two-wheeler to the Metro provides an estimated 85%+ reduction in personal in-transit particulate exposure while eliminating direct road exhaust inhalation.'
+      'Within this exposure model, shifting from an open two-wheeler to a mechanically filtered Metro coach reduces relative in-transit particulate intake substantially; real-world reduction depends on coach filtration and open-road walking legs.'
     );
   }
   if (currentModeKey === 'car' && (alternativeModeKey === 'metro' || alternativeModeKey === 'carpool')) {
     practicalGuidance.push(
-      `Shifting from solo car driving saves an estimated ${monthlyCo2SavedKg} kg of CO₂ monthly—an emissions reduction comparable to the annual carbon uptake of ~${annualEquivalentTrees} mature trees.`
+      `Based on ARAI passenger averages (~150 g CO2/km car baseline), shifting from solo driving saves an estimated ${monthlyCo2SavedKg} kg of CO₂ monthly—comparable to the annual carbon uptake of ~${annualEquivalentTrees} mature trees.`
     );
   }
   practicalGuidance.push(
-    'Off-Peak Commuting: If work schedules permit, departing at 10:15 AM rather than 08:30 AM avoids peak morning thermal inversion and reduces stop-and-go congestion exposure.'
+    'Off-Peak Commuting: If work schedules permit, mid-morning travel generally encounters lighter congestion and more atmospheric mixing than peak morning/evening rush-hour traffic.'
   );
   practicalGuidance.push(
-    'Trip Chaining: Consolidating 3 separate short vehicle errands into a single circular trip reduces cold-engine start emissions by up to 50%.'
+    'Trip Chaining: Consolidating short errands into a single combined loop avoids extra cold engine starts, lowering excess cold-start fuel enrichment emissions (varies by vehicle and engine temperature).'
   );
 
   return {

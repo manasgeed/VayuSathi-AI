@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { calculateSubIndex, calculateCpcbAqi, evaluateFreshness, getCategoryFromAqi } from '../cpcb';
+import {
+  calculateSubIndex,
+  calculateCpcbAqi,
+  evaluateFreshness,
+  extractSafeAqiMetric,
+  buildUnavailableAirQualityData,
+} from '../cpcb';
 
 describe('CPCB Sub-Index Calculations & Linear Interpolation', () => {
   it('correctly calculates PM2.5 breakpoints and categories', () => {
@@ -180,5 +186,33 @@ describe('Freshness Assessment', () => {
     const obs = new Date('2026-11-24T02:00:00Z').toISOString();
     const freshness = evaluateFreshness(obs, now.toISOString());
     expect(freshness.status).toBe('stale');
+  });
+});
+
+describe('Unavailable & Safe Metric Extraction', () => {
+  it('handles partial 2-pollutant ground station feed without claiming Official CPCB NAQI', () => {
+    const result = calculateCpcbAqi(
+      { pm25: 90, pm10: 150 },
+      { isGroundStation: true, hasSufficientAveraging: true }
+    );
+    expect(result.meetsOfficialCriteria).toBe(false);
+    expect(result.officialAqi).toBeNull();
+    expect(result.indicativeIndex).toBe(200);
+    expect(result.indicativeCategory).toBe('Moderate');
+  });
+
+  it('extractSafeAqiMetric preserves null rather than fabricating 0/50/Good/Moderate when unavailable', () => {
+    const unavailable = buildUnavailableAirQualityData({
+      state: 'insufficient-measurements',
+      locationName: 'Test Area',
+      reason: 'Missing particulate measurements.',
+    });
+
+    const metric = extractSafeAqiMetric(unavailable);
+    expect(metric.isAvailable).toBe(false);
+    expect(metric.aqi).toBeNull();
+    expect(metric.category).toBeNull();
+    expect(metric.pm25).toBeNull();
+    expect(unavailable.freshnessStatus).toBe('insufficient-measurements');
   });
 });

@@ -1,3 +1,5 @@
+import { EnvironmentalAvailabilityState } from '../aqi/types';
+
 export type WindowKey = 'morning' | 'afternoon' | 'evening';
 
 export interface ActionPlanItem {
@@ -20,6 +22,9 @@ export interface DailyHouseholdPlan {
   cpcbAqi: number | null;
   cpcbCategory: string;
   isOfficialAqi: boolean;
+  availabilityStatus: EnvironmentalAvailabilityState;
+  forecastBasis: 'cams-hourly-forecast' | 'general-schedule-guidance' | 'unavailable-fallback';
+  forecastBasisNote: string;
   items: {
     morning: ActionPlanItem[];
     afternoon: ActionPlanItem[];

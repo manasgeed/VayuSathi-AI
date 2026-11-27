@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { calculateRoomCadr, RoomDimensions } from '@/lib/calculators/cadr';
 import { AirQualityData } from '@/lib/aqi/types';
+import { extractSafeAqiMetric } from '@/lib/aqi/cpcb';
 import { Translations, Language } from '@/lib/i18n';
 import {
   Fan,
@@ -24,7 +25,7 @@ interface IndoorAirHubProps {
   t: Translations;
 }
 
-export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) => {
+export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang: _lang, t }) => {
   const [dimensions, setDimensions] = useState<RoomDimensions>({
     lengthFt: 14,
     widthFt: 12,
@@ -34,10 +35,36 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
   });
 
   const cadrResult = calculateRoomCadr(dimensions);
-  const outdoorAqi = aqData.calculatedAqi.officialAqi ?? aqData.calculatedAqi.indicativeIndex ?? aqData.calculatedAqi.aqi ?? aqData.calculatedAqi.provisionalAqi ?? 100;
+  const safeMetric = extractSafeAqiMetric(aqData);
+  const outdoorAqi = safeMetric.aqi;
+  const outdoorCategory = safeMetric.category;
 
-  // Window opening decision based on live outdoor AQI
+  // Window opening decision based on verified outdoor telemetry (never fake 100/Good defaults)
   const getWindowAdvice = () => {
+    if (!safeMetric.isAvailable || outdoorAqi === null || outdoorCategory === null) {
+      return {
+        allowed: false,
+        status: 'Telemetry Unavailable — Exercise Caution',
+        badgeColor: 'bg-slate-100 text-slate-800 border-slate-300',
+        icon: AlertOctagon,
+        recommendation:
+          'Outdoor air quality measurements could not be verified for this location. Do NOT assume outdoor air is clean. Keep windows closed if haze, smoke, or road dust is visible, and check official CPCB feeds before ventilating.',
+        bestHours: 'Verify current readings on official CPCB Sameer app before opening windows.',
+      };
+    }
+
+    if (aqData.freshnessStatus === 'stale') {
+      return {
+        allowed: false,
+        status: 'Stale Reading — Verify Before Opening',
+        badgeColor: 'bg-amber-100 text-amber-800 border-amber-300',
+        icon: AlertOctagon,
+        recommendation:
+          `Latest recorded index is ${outdoorAqi} (${outdoorCategory}), but telemetry is stale. Inspect visible local haze and refresh data before leaving windows open for cross-ventilation.`,
+        bestHours: 'Wait for a fresh reading or keep windows latched during morning/evening rush.',
+      };
+    }
+
     if (outdoorAqi <= 100) {
       return {
         allowed: true,
@@ -45,8 +72,8 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
         badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-300',
         icon: DoorOpen,
         recommendation:
-          'Open opposing windows for 20 to 30 minutes to create a fresh cross-breeze. Outdoor air is clean enough to flush indoor carbon dioxide and stale moisture.',
-        bestHours: 'Anytime between 09:00 AM and 05:00 PM.',
+          'Open opposing windows for 20 to 30 minutes to create a fresh cross-breeze. Outdoor particulate load is within low-risk bounds to flush indoor CO2 and moisture.',
+        bestHours: 'Anytime between 09:00 AM and 05:00 PM away from roadside traffic plumes.',
       };
     } else if (outdoorAqi <= 200) {
       return {
@@ -55,8 +82,8 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
         badgeColor: 'bg-amber-100 text-amber-800 border-amber-300',
         icon: DoorOpen,
         recommendation:
-          'Limit window opening to a single 15-minute window strictly between 12:30 PM and 03:00 PM when solar heating mixes atmospheric layers. Reseal immediately and run filtration.',
-        bestHours: '12:30 PM to 03:00 PM only. Avoid morning and evening rush hours.',
+          'Limit window opening to a single 15-minute window around 12:30 PM to 03:00 PM when afternoon daytime mixing peaks. Close windows afterward and run indoor filtration if available.',
+        bestHours: '12:30 PM to 03:00 PM only. Avoid morning and evening traffic/inversion hours.',
       };
     } else {
       return {
@@ -65,8 +92,8 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
         badgeColor: 'bg-red-100 text-red-800 border-red-300',
         icon: DoorClosed,
         recommendation:
-          'Outdoor air is hazardous. Opening windows will flood your home with toxic particulates within 8 minutes. Keep windows tightly latched and rely on mechanical indoor filtration.',
-        bestHours: 'Do not ventilate with outdoor air until ambient AQI drops below 150.',
+          'Outdoor air is severely polluted. Open windows allow fine particulates to infiltrate rapidly indoors. Keep windows tightly latched and rely on mechanical indoor filtration.',
+        bestHours: 'Do not ventilate continuously with outdoor air while elevated smog persists.',
       };
     }
   };
@@ -266,8 +293,9 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               {t.indoor.windowGuidance}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Real-time ventilation decisions grounded in current outdoor telemetry ({outdoorAqi} -{' '}
-              {aqData.calculatedAqi.officialCategory || aqData.calculatedAqi.indicativeCategory || aqData.calculatedAqi.category || aqData.calculatedAqi.provisionalCategory || 'Moderate'}).
+              {outdoorAqi !== null && outdoorCategory !== null
+                ? `Ventilation decisions grounded in current outdoor telemetry (${outdoorAqi} — ${outdoorCategory}).`
+                : `Outdoor telemetry currently unavailable (${aqData.freshnessStatus}); displaying precautionary guidance.`}
             </p>
           </div>
           <span
@@ -314,7 +342,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               Source Reduction: Incense & Mosquito Coils
             </div>
             <p className="text-slate-700 leading-relaxed">
-              In particulate mass terms, burning a single mosquito coil or fragrant agarbatti emits fine particulate matter (PM2.5) mass comparable to 75–100 burning cigarettes (Liu et al., 2003). While particulate mass emission does not equal the identical chemical or carcinogenic damage of tobacco smoke, it represents severe, hazardous fine particulate inhalation in closed rooms. Substitute burning coils with electric liquid vaporizers or mechanical window netting. For prayer rituals, switch to electric LED diyas or burn dhoop only outdoors.
+              In controlled chamber tests (Liu et al., 2003), burning smoldering mosquito coils emitted fine particulate (PM2.5) mass equivalent to dozens of burning cigarettes on a mass-output basis. Particulate mass equivalence does not imply identical chemical carcinogenesis to tobacco smoke, yet indoor burning still creates heavy PM2.5 buildup in unventilated rooms. Substitute burning coils with electric vaporizers or window mesh, and burn dhoop or incense only outdoors.
             </p>
           </div>
 
@@ -325,7 +353,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               Scientific Fact: Indoor Plants vs PM2.5
             </div>
             <p className="text-slate-700 leading-relaxed">
-              <strong>Plants do NOT filter fine particulate matter (PM2.5).</strong> While the 1989 NASA study (Wolverton et al.) examined VOC reduction in sealed 0.5 m³ Plexiglas chambers over 72 hours, real-world atmospheric reviews (Cummings & Waring, 2020) prove natural building air exchange dilutes pollutants hundreds of times faster than potted plants. Plants provide psychological wellness, but have zero measurable impact on particulate PM2.5.
+              <strong>Plants do NOT filter fine particulate matter (PM2.5).</strong> While the 1989 NASA study (Wolverton et al.) examined VOC reduction in sealed chambers, atmospheric engineering reviews (Cummings & Waring, 2020) show standard home air exchange dilutes gases orders of magnitude faster than potted houseplants. Plants remain great decor, not mechanical air cleaners.
             </p>
           </div>
 
@@ -336,7 +364,7 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
               Kitchen Exhaust Discipline During Tadka
             </div>
             <p className="text-slate-700 leading-relaxed">
-              Indian frying and spice tempering (tadka) generates ultrafine organic aerosol plumes exceeding 800 µg/m³. Always switch on kitchen exhaust fans or chimneys <strong>2 minutes prior</strong> to heating oil to establish negative directional airflow, and keep the kitchen door closed to prevent smoke migration into living areas.
+              High-heat Indian frying and spice tempering (tadka) generates intense, short-duration ultrafine cooking aerosol plumes indoors. Turn on kitchen exhaust fans or chimneys shortly before heating oil to establish directional extraction, and keep the kitchen door closed to limit smoke drift into living rooms.
             </p>
           </div>
 
@@ -344,10 +372,10 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang, t }) =
           <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
             <div className="flex items-center gap-2 font-bold text-slate-900 mb-1.5">
               <Fan className="w-4 h-4 text-emerald-600" />
-              Affordable DIY Air Cleaner (Corsi-Rosenthal)
+              Affordable DIY Air Cleaner (Corsi-Rosenthal Style)
             </div>
             <p className="text-slate-700 leading-relaxed">
-              If commercial purifiers are cost-prohibitive, taping a MERV 13 (or True HEPA replacement) furnace filter to the intake side of a standard box fan provides over <strong>200 m³/h CADR</strong> at less than one-fourth the cost of brand-name purifiers. Thoroughly tested by atmospheric researchers worldwide.
+              When commercial purifiers exceed household budgets, securely taping MERV-13 pleated furnace filters to an intake box fan (Corsi-Rosenthal style) creates an affordable mechanical particulate cleaner. Delivered CADR varies substantially with fan airflow rate, filter pressure drop, and airtight perimeter sealing.
             </p>
           </div>
         </div>

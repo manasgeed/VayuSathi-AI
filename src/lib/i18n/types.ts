@@ -19,6 +19,7 @@ export interface Translations {
     actionPlan: string;
     indoorAir: string;
     commute: string;
+    community: string;
     assistant: string;
   };
   aqi: {

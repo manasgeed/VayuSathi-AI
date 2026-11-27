@@ -15,11 +15,12 @@ export const en: Translations = {
     scenarioC: 'Scenario C: Solo Commuter (Bandra Mumbai)',
   },
   tabs: {
-    overview: 'Live Air Quality',
-    actionPlan: 'Daily Action Planner',
-    indoorAir: 'Indoor Quality & CADR',
-    commute: 'Clean Commute & Impact',
-    assistant: 'VayuSathi AI Assistant',
+    overview: 'Live AQI',
+    actionPlan: 'Daily Planner',
+    indoorAir: 'Indoor & CADR',
+    commute: 'Clean Commute',
+    community: 'Community Action',
+    assistant: 'AI Assistant',
   },
   aqi: {
     cpcbAqi: 'Indian CPCB Air Quality Index',

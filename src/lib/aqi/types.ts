@@ -10,7 +10,16 @@ export type PollutantKey = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3'
 
 export type EnvironmentalDataType =
   | 'ground-station-observation' // Verified physical ground station (e.g. CPCB / SPCB)
-  | 'cams-global-forecast';       // Copernicus CAMS Global numerical composition forecast (~45 km grid)
+  | 'cams-global-forecast'       // Copernicus CAMS Global numerical composition forecast (~45 km grid)
+  | 'unavailable';               // No verified measurements or forecast retrieved
+
+export type EnvironmentalAvailabilityState =
+  | 'fresh'
+  | 'delayed'
+  | 'stale'
+  | 'insufficient-measurements'
+  | 'location-unavailable'
+  | 'provider-unavailable';
 
 export interface PollutantBreakpoint {
   bLow: number;
@@ -53,6 +62,7 @@ export interface CpcbCalculationResult {
   indexTypeLabel:
     | 'Official CPCB NAQI (Regulatory)'
     | 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)'
+    | 'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)'
     | 'Official CPCB NAQI Unavailable (Insufficient Criteria)';
 
   prominentPollutant: {
@@ -86,10 +96,10 @@ export interface AirQualityData {
   modelUpdateCycle?: string; // 'Three-hourly forecast steps, ~12-hour assimilation update cycle'
   spatialLimitation: string; // Explicit disclosure of grid area vs in-situ point sensor
 
-  // Timestamps
+  // Timestamps & availability state
   observationTime: string; // For model: Forecast valid timestamp (IST); for station: Sensor reading timestamp
   retrievalTime: string;   // Time our server queried the external provider (IST)
-  freshnessStatus: 'fresh' | 'delayed' | 'stale';
+  freshnessStatus: EnvironmentalAvailabilityState;
   freshnessNote: string;
 
   // CPCB Calculated Metrics
@@ -109,5 +119,18 @@ export interface AirQualityData {
     relativeHumidityPct?: number;
     windSpeedKmph?: number;
     weatherCodeDescription?: string;
+  };
+
+  // Optional 24-hour regional numerical dispersion forecast (Open-Meteo CAMS Global ~45 km)
+  // Always labeled separately from point ground station observations.
+  hourlyForecast?: {
+    source: string;
+    spatialResolution: string;
+    points: Array<{
+      timeIso: string;
+      hourLabel: string;
+      pm25: number;
+      pm10: number;
+    }>;
   };
 }

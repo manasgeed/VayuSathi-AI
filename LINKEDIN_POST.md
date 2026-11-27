@@ -19,38 +19,34 @@ In North India and across major metros, winter air quality frequently surges pas
 Two households in the same city with different routines, children, elderly seniors, or commute modes should NEVER receive the same generic advice.
 
 ### 💡 What VayuSathi AI Delivers
-1. **100% Genuine Real-Time CPCB NAQI Engine:**
-   - Ingests live telemetry from Copernicus CAMS atmospheric models and physical CPCB ground sensors.
-   - Computes official Indian Central Pollution Control Board (CPCB) NAQI sub-indices mathematically across PM2.5, PM10, NO₂, SO₂, CO, and O₃.
-   - Strictly enforces CPCB compliance rules: if fewer than 3 pollutants or particulate matter are missing, official NAQI is suppressed and individual valid sub-indices are shown.
-   - Zero fabricated numbers. Observation timestamps are strictly separated from retrieval timestamps.
+1. **100% Genuine Environmental Data & CPCB NAQI Separation:**
+   - Ingests live telemetry from **WAQI ground station feeds** (`cache: 'no-store'`, US-EPA NowCast + originating agency attribution) and **Copernicus CAMS Global atmospheric forecasts** (~45 km grid via Open-Meteo).
+   - Computes CPCB NAQI sub-indices mathematically across PM2.5, PM10, NO₂, SO₂, CO, O₃, and NH₃ following CPCB 2014 breakpoints.
+   - Strictly separates **Official CPCB NAQI** (only when statutory ≥3-pollutant, PM, and 16-hr criteria hold) from clearly labeled **Indicative CPCB Estimates** and **Provider Native AQI** — and keeps metrics explicitly unavailable (`null`, zero fake `0`/`50`/`Good` defaults) on sensor or provider outages.
+   - Separates observation/forecast valid timestamps from server retrieval timestamps and surfaces freshness states (`fresh`, `delayed`, `stale`, `insufficient-measurements`).
 2. **Personalized Diurnal Action Planner:**
-   - Calibrates Morning (06:00–11:00), Afternoon (12:00–16:00), and Evening (17:00–21:00) action protocols.
-   - Explains the exact *Action*, *Why it is recommended*, *Grounded environmental trigger*, *Affected members*, and *Environmental limitations*.
+   - Tailors Morning, Afternoon, and Evening guidance using CAMS hourly PM2.5 forecast steps when available — or clearly labels single-snapshot recommendations as general diurnal guidance.
+   - Explains *Suggested Action*, *Physiological Justification*, *Environmental Trigger*, *Affected Household Members*, and *Environmental Limitations*.
 3. **Indoor Air Quality & CADR Room Calculator:**
-   - Implements the physics-based ANSI/AHAM AC-1 formula for room volume, required Clean Air Delivery Rate (CADR in m³/h & CFM), and 80% PM2.5 clean down times.
-   - Smart window opening guidance based on real-time outdoor AQI.
-   - Evidence-based myth busting (explains why indoor houseplants do NOT remove PM2.5; distinguishes mosquito coil particulate mass output from chemical carcinogenicity).
+   - Implements the physics-based ANSI/AHAM AC-1 equation for room volume, required Clean Air Delivery Rate (CADR in m³/h & CFM), and modeled 80% PM2.5 drawdown time.
+   - Cautious smart window ventilation guidance grounded in live AQI/freshness (never opens windows on unavailable or stale readings).
+   - Evidence-based myth busting (explains why indoor houseplants do NOT filter PM2.5; distinguishes mosquito coil particulate mass emission from chemical carcinogenicity).
 4. **Clean Commute & Impact Optimizer:**
-   - Compares personal vehicles vs Metro/Bus using ARAI India emission factors.
-   - Quantifies personal particulate inhalation reduction (85%+ drop when switching from two-wheelers to the Metro).
+   - Compares per-trip CO₂ emissions and modeled roadside exposure factors across cars, two-wheelers, carpools, CNG buses, and Metro using ARAI India passenger benchmarks.
 5. **Grounded Google Gemini GenAI Assistant:**
-   - Injects normalized, verified environmental telemetry into Google Gemini (`gemini-2.0-flash` / `gemini-1.5-flash`).
-   - Uses structured Zod validation to ensure zero hallucinated AQI numbers.
-   - Features a high-precision deterministic offline fallback engine if offline.
+   - Hardened `/api/chat` retrieves environmental telemetry server-side from validated coordinates (never trusts browser-submitted AQI numbers) with strict Zod schemas and prompt-injection defense.
+   - Uses official `@google/genai` SDK (`gemini-3.8-flash` primary with `gemini-3.5-flash-lite` resilience), separated nullable provenance fields, and a deterministic offline fallback engine when API keys or networks are unavailable.
 6. **Judge-Friendly Evaluator Suite:**
-   - 1-Click test personas (Scenario A: School Children in Delhi, Scenario B: Elderly & Asthma in Lucknow, Scenario C: Solo Commuter in Mumbai).
-   - Full English and Hindi (हिन्दी) dual-language toggle.
+   - 1-Click test personas (Scenario A: School Children in Delhi, Scenario B: Elderly & Asthma in Lucknow, Scenario C: Solo Commuter in Mumbai), full English/Hindi (हिन्दी) toggle, and an illustrative browser-local RWA community simulation worksheet.
 
 ### 🛠️ Built with Google Antigravity & AI Development Journey
 - **AI Tools Used:** Google Antigravity IDE powered by Google DeepMind Gemini models for architecture synthesis, test generation, and full-stack orchestration.
 - **What GenAI Generated:** Initial component scaffolds, internationalization dictionaries, and structured contextual query responses.
 - **What Was Manually Engineered & Hardened:**
-  - Exact mathematical CPCB breakpoint interpolation formulas and compliance suppression rules.
-  - In-memory caching with immutable observation timestamp preservation.
-  - Physics-based CADR differential decay equations.
-  - ARAI transport emission and personal particulate inhalation multipliers.
-  - 31 comprehensive automated tests in Vitest ensuring 100% test passing rate across units, integrations, and server API routes.
+  - Exact mathematical CPCB breakpoint interpolation formulas, strict Official vs Indicative NAQI separation, and missing-data unavailability states.
+  - WAQI zero-caching compliance (`no-store`) alongside short-TTL CAMS Global forecast caching with immutable timestamps.
+  - Physics-based CADR exponential decay equations and ARAI transport comparison benchmarks.
+  - Hardened Next.js API security (strict schemas, payload bounds, proxy-safe rate limiting, zero secret exposure) and **75 automated tests across 11 Vitest suites** covering math, geocoding, security, providers, UI accessibility, and API routes.
 
 Check out the live repository and demo below! 👇
 

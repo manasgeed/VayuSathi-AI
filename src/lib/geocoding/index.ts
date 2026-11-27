@@ -8,6 +8,7 @@ export interface GeocodeLocation {
   longitude: number;
   pincode?: string;
   isPreset?: boolean;
+  coordinatesAvailable?: boolean;
 }
 
 export const INDIAN_CITY_PRESETS: GeocodeLocation[] = [
@@ -103,6 +104,36 @@ export const INDIAN_CITY_PRESETS: GeocodeLocation[] = [
   },
 ];
 
+const STATE_ALIAS_MAP: Record<string, string> = {
+  'national capital territory of delhi': 'delhi',
+  'nct of delhi': 'delhi',
+  delhi: 'delhi',
+  orissa: 'odisha',
+  odisha: 'odisha',
+  pondicherry: 'puducherry',
+  puducherry: 'puducherry',
+  uttaranchal: 'uttarakhand',
+  uttarakhand: 'uttarakhand',
+  'jammu and kashmir': 'jammu & kashmir',
+  'jammu & kashmir': 'jammu & kashmir',
+  'andaman and nicobar islands': 'andaman & nicobar',
+  'andaman & nicobar islands': 'andaman & nicobar',
+};
+
+function normalizeStateName(value: string | undefined): string {
+  if (!value) return '';
+  const lower = value.trim().toLowerCase().replace(/\s+/g, ' ');
+  return STATE_ALIAS_MAP[lower] || lower;
+}
+
+function matchesIndianState(admin1: unknown, poState: unknown): boolean {
+  const normAdmin = normalizeStateName(typeof admin1 === 'string' ? admin1 : '');
+  const normPo = normalizeStateName(typeof poState === 'string' ? poState : '');
+  if (!normPo) return true;
+  if (!normAdmin) return false;
+  return normAdmin === normPo || normAdmin.includes(normPo) || normPo.includes(normAdmin);
+}
+
 /**
  * Searches for locations across India by city name, locality, or 6-digit PIN code.
  */
@@ -121,37 +152,92 @@ export async function searchLocations(query: string): Promise<GeocodeLocation[]>
         const pinData = await pinRes.json();
         if (pinData[0]?.Status === 'Success' && pinData[0].PostOffice?.length > 0) {
           const po = pinData[0].PostOffice[0];
-          const queryCity = `${po.District || po.Name}, ${po.State}, India`;
-          
-          // Geocode the resolved postal district
-          const geoRes = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-              po.District || po.Name
-            )}&count=5&language=en&format=json`
+          const strippedDistrict =
+            typeof po.District === 'string'
+              ? po.District.replace(/^(North|South|East|West|Central|New)\s+/i, '').trim()
+              : '';
+          // Search specific locality / district / block candidates in strict priority order,
+          // rejecting wrong-state village name collisions.
+          const candidateSpecs = [
+            { name: typeof po.Name === 'string' ? po.Name.trim() : '', requireDistrictMatch: true },
+            { name: strippedDistrict, requireDistrictMatch: false },
+            { name: typeof po.District === 'string' ? po.District.trim() : '', requireDistrictMatch: false },
+            { name: typeof po.Block === 'string' ? po.Block.trim() : '', requireDistrictMatch: true },
+          ].filter(
+            (c, idx, arr) =>
+              c.name.length >= 2 &&
+              c.name.toUpperCase() !== 'NA' &&
+              arr.findIndex((x) => x.name.toLowerCase() === c.name.toLowerCase()) === idx
           );
-          if (geoRes.ok) {
-            const geoJson = await geoRes.json();
-            const indianMatch = geoJson.results?.find((r: any) => r.country_code === 'IN');
-            if (indianMatch) {
-              return [
-                {
-                  id: `pin-${trimmed}`,
-                  name: `${po.Name} (${trimmed})`,
-                  displayName: `${po.Name}, ${po.District}, ${po.State} - ${trimmed}`,
-                  state: po.State,
-                  country: 'India',
-                  pincode: trimmed,
-                  latitude: indianMatch.latitude,
-                  longitude: indianMatch.longitude,
-                },
-              ];
+
+          for (const spec of candidateSpecs) {
+            try {
+              const geoRes = await fetch(
+                `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+                  spec.name
+                )}&count=15&language=en&format=json`
+              );
+              if (geoRes.ok) {
+                const geoJson = await geoRes.json();
+                const stateVerified = (geoJson.results || []).filter(
+                  (r: any) =>
+                    r.country_code === 'IN' && matchesIndianState(r.admin1, po.State)
+                );
+
+                const bestMatch = spec.requireDistrictMatch
+                  ? stateVerified.find((r: any) => {
+                      const dLower = strippedDistrict.toLowerCase();
+                      const admin2 = typeof r.admin2 === 'string' ? r.admin2.toLowerCase() : '';
+                      const nameLower = typeof r.name === 'string' ? r.name.toLowerCase() : '';
+                      return (
+                        (dLower && admin2.includes(dLower)) ||
+                        (dLower && nameLower === dLower)
+                      );
+                    })
+                  : stateVerified[0];
+
+                if (bestMatch) {
+                  return [
+                    {
+                      id: `pin-${trimmed}`,
+                      name: `${po.Name} (${trimmed})`,
+                      displayName: `${po.Name}, ${po.District}, ${po.State} - ${trimmed}`,
+                      state: po.State,
+                      country: 'India',
+                      pincode: trimmed,
+                      latitude: bestMatch.latitude,
+                      longitude: bestMatch.longitude,
+                      coordinatesAvailable: true,
+                    },
+                  ];
+                }
+              }
+            } catch {
+              // Try next candidate
             }
           }
+
+          // Do NOT substitute unrelated city coordinates when PIN locality coordinates cannot be resolved
+          return [
+            {
+              id: `pin-unavailable-${trimmed}`,
+              name: `${po.Name} (${trimmed}) — Coordinates Unavailable`,
+              displayName: `${po.Name}, ${po.District}, ${po.State} - ${trimmed} (Coordinates Unavailable)`,
+              state: po.State,
+              country: 'India',
+              pincode: trimmed,
+              latitude: 0,
+              longitude: 0,
+              coordinatesAvailable: false,
+            },
+          ];
         }
       }
     } catch {
-      // Fall through to regular search
+      // Return empty results on external PIN lookup failure rather than substituting wrong preset city
+      return [];
     }
+    return [];
   }
 
   // Normal text search via Open-Meteo Geocoding

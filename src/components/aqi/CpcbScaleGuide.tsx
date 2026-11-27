@@ -7,8 +7,8 @@ import { Translations, Language } from '@/lib/i18n';
 import { ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 
 interface CpcbScaleGuideProps {
-  currentAqi: number;
-  currentCategory: CpcbCategory;
+  currentAqi: number | null;
+  currentCategory: CpcbCategory | null;
   lang: Language;
   t: Translations;
 }
@@ -30,8 +30,20 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
     'Severe',
   ];
 
-  // Calculate percentage along 0-500 scale for marker
-  const percentage = Math.min(100, Math.max(0, (currentAqi / 500) * 100));
+  // Piecewise marker position aligned to the 6 equal-width CPCB category bar segments
+  // Segments: [0-50], [51-100], [101-200], [201-300], [301-400], [401-500]
+  const getMarkerPercentage = (val: number) => {
+    const aqi = Math.max(0, Math.min(500, val));
+    const segWidth = 100 / 6;
+    if (aqi <= 50) return (aqi / 50) * segWidth;
+    if (aqi <= 100) return segWidth + ((aqi - 50) / 50) * segWidth;
+    if (aqi <= 200) return 2 * segWidth + ((aqi - 100) / 100) * segWidth;
+    if (aqi <= 300) return 3 * segWidth + ((aqi - 200) / 100) * segWidth;
+    if (aqi <= 400) return 4 * segWidth + ((aqi - 300) / 100) * segWidth;
+    return 5 * segWidth + ((aqi - 400) / 100) * segWidth;
+  };
+  const hasValidAqi = currentAqi !== null && Number.isFinite(currentAqi);
+  const percentage = hasValidAqi ? getMarkerPercentage(currentAqi as number) : null;
 
   return (
     <div className="mt-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -54,16 +66,22 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
 
       {/* Visual Multi-Segment Bar */}
       <div className="relative pt-6 pb-2">
-        {/* Indicator Pin */}
-        <div
-          className="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-500 z-10"
-          style={{ left: `${percentage}%` }}
-        >
-          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-900 text-white shadow-xs">
-            AQI {currentAqi}
-          </span>
-          <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] border-t-slate-900" />
-        </div>
+        {/* Indicator Pin (hidden when AQI telemetry is unavailable rather than placing marker at 0 / Good) */}
+        {percentage !== null ? (
+          <div
+            className="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-500 z-10"
+            style={{ left: `${percentage}%` }}
+          >
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-900 text-white shadow-xs">
+              AQI {currentAqi}
+            </span>
+            <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] border-t-slate-900" />
+          </div>
+        ) : (
+          <div className="mb-2 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1 inline-block">
+            Scale marker unavailable — AQI reading missing or insufficient
+          </div>
+        )}
 
         {/* The 6 Bar Segments */}
         <div className="h-3 rounded-full overflow-hidden flex shadow-inner">

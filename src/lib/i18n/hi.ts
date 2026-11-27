@@ -16,10 +16,11 @@ export const hi: Translations = {
   },
   tabs: {
     overview: 'लाइव वायु गुणवत्ता',
-    actionPlan: 'दैनिक कार्य योजना',
-    indoorAir: 'इनडोर गुणवत्ता व CADR',
-    commute: 'स्वच्छ आवागमन व प्रभाव',
-    assistant: 'वायुसाथी AI सहायक',
+    actionPlan: 'दैनिक योजना',
+    indoorAir: 'इनडोर व CADR',
+    commute: 'स्वच्छ आवागमन',
+    community: 'सामुदायिक पहल',
+    assistant: 'AI सहायक',
   },
   aqi: {
     cpcbAqi: 'भारतीय CPCB वायु गुणवत्ता सूचकांक',

@@ -1,6 +1,7 @@
 import { AirQualityData } from '../aqi/types';
+import { extractSafeAqiMetric } from '../aqi/cpcb';
 import { HouseholdProfile } from '../store/household';
-import { AiAssistantResponse } from './types';
+import { AiAssistantResponse, buildCanonicalGroundedData } from './types';
 
 export function generateDeterministicAiResponse(
   userQuery: string,
@@ -8,11 +9,19 @@ export function generateDeterministicAiResponse(
   profile: HouseholdProfile
 ): AiAssistantResponse {
   const query = userQuery.toLowerCase();
-  const cpcb = aqData.calculatedAqi;
-  const aqi = cpcb.officialAqi ?? cpcb.indicativeIndex ?? cpcb.aqi ?? cpcb.provisionalAqi ?? 0;
-  const category = cpcb.officialCategory ?? cpcb.indicativeCategory ?? cpcb.category ?? cpcb.provisionalCategory ?? 'Moderate';
-  const pm25 = aqData.pollutants.pm25?.concentration ?? 0;
-  const prominent = cpcb.prominentPollutant?.name ?? 'Particulate Matter';
+  const safeMetric = extractSafeAqiMetric(aqData);
+  const grounded = buildCanonicalGroundedData(aqData);
+  const aqi = safeMetric.aqi;
+  const category = safeMetric.category;
+  const pm25 = safeMetric.pm25;
+  const metricLabel = safeMetric.isOfficial
+    ? `Official CPCB NAQI ${aqi} (${category})`
+    : `Indicative CPCB Estimate ${aqi} (${category}, Non-Regulatory)`;
+
+  const freshnessSuffix =
+    aqData.freshnessStatus === 'delayed' || aqData.freshnessStatus === 'stale'
+      ? ` Freshness warning: ${aqData.freshnessNote}`
+      : '';
 
   let answer = '';
   const keyActions: string[] = [];
@@ -20,84 +29,120 @@ export function generateDeterministicAiResponse(
   let scientificReasoning = '';
   let limitations = '';
 
+  // Explicitly refuse to fabricate safe-air defaults when telemetry is unavailable or insufficient
+  if (!safeMetric.isAvailable || aqi === null || category === null) {
+    answer = `Environmental telemetry for ${aqData.locationName} is currently unavailable (${aqData.freshnessStatus}). Because local pollutant concentrations are not confirmed, VayuSathi AI will NOT assume the outdoor air is clean or safe. Take cautious winter-smog precautions for ${profile.name} until live station telemetry or model data is restored.`;
+    keyActions.push('Avoid strenuous outdoor exercise for children, seniors, and sensitive members until air quality readings are verified.');
+    keyActions.push('Keep windows closed if visible haze, roadside exhaust, or smoke is present nearby.');
+    keyActions.push('Use a well-fitted N95/FFP2 mask on heavy-traffic urban commutes and check the official CPCB Sameer app.');
+    affectedMembers.push(
+      profile.hasChildren || profile.hasElderly || profile.hasRespiratorySensitivity
+        ? 'Vulnerable members (children, seniors, respiratory-sensitive residents)'
+        : 'All household residents'
+    );
+    scientificReasoning =
+      'Substituting missing environmental telemetry with default safe values can expose sensitive airways to unmeasured PM2.5 smog episodes.';
+    limitations = `${aqData.freshnessNote} ${aqData.calculatedAqi.criteriaExplanation}`.trim();
+
+    return {
+      answer,
+      keyActions,
+      affectedMembers,
+      scientificReasoning,
+      limitations,
+      groundedDataUsed: grounded,
+      mode: 'deterministic-fallback',
+      modelUsed: 'VayuSathi Deterministic Expert Engine (Offline / Safe Fallback)',
+    };
+  }
+
   // 1. Children outdoor play / sports
   if (query.includes('child') || query.includes('play') || query.includes('outside') || query.includes('sport')) {
     if (aqi >= 200) {
-      answer = `Based on current live CPCB calculations for ${aqData.locationName} (${aqi} - ${category}), children should NOT participate in vigorous outdoor play or sports today. High respiratory ventilation rates during running deposit dangerous concentrations of PM2.5 deep into immature alveoli.`;
-      keyActions.push('Cancel outdoor sports; substitute with indoor stretching, badminton in a closed hall, or creative games.');
-      keyActions.push('Ensure children wear well-fitted pediatric N95 respirators for school commutes.');
+      answer = `Based on current ${metricLabel} for ${aqData.locationName}, children should NOT participate in vigorous outdoor play or sports today. Elevated ventilation during exercise increases particulate inhalation into developing lungs.`;
+      keyActions.push('Cancel outdoor sports; substitute indoor stretching or activities inside a filtered room.');
+      keyActions.push('Ensure children wear well-fitted pediatric N95/FFP2 respirators during school commutes.');
       affectedMembers.push(profile.hasChildren ? `${profile.name}'s children` : 'All children');
-      scientificReasoning = `Children breathe approximately 50% more air per kilogram of body weight than adults. In ${category} air with PM2.5 at ${pm25} µg/m³, aerobic exertion causes mouth-breathing that bypasses nasal cilia filtration.`;
-      limitations = 'Outdoor particulate levels remain elevated until mid-afternoon solar heating and worsen sharply after dusk.';
+      scientificReasoning = `Children breathe higher volumes of air per kilogram of body weight than adults. In ${category} air${pm25 !== null ? ` (PM2.5 ${pm25} µg/m³)` : ''}, exertion shifts breathing from nasal filtration (nasal cilia) to deeper oral airway inhalation.`;
+      limitations = `Outdoor particulate concentrations typically peak near morning and evening traffic/inversion hours.${freshnessSuffix}`;
     } else {
-      answer = `Outdoor sports and play are acceptable today as current air quality is in the ${category} range (${aqi}). Keep activities moderate and ensure children stay well hydrated.`;
-      keyActions.push('Outdoor play permitted until dusk (06:00 PM).');
-      keyActions.push('Encourage hydration with warm water to maintain airway mucosal barrier.');
+      answer = `Light outdoor activity is lower risk today under current ${metricLabel} in ${aqData.locationName}${aqData.freshnessStatus === 'stale' ? ' — though readings are stale, so check visual haze first' : ''}. Keep exertion moderate and watch sensitive children closely.`;
+      keyActions.push('Prefer midday daylight hours (roughly 12:00 PM – 04:00 PM) and stop before evening congestion.');
+      keyActions.push('Keep rescue inhalers accessible for any child with asthma or dust sensitivity.');
       affectedMembers.push('School children');
-      scientificReasoning = `Ambient particulate concentrations are below acute respiratory distress trigger levels.`;
-      limitations = 'Avoid playing directly adjacent to busy roads with heavy diesel exhaust.';
+      scientificReasoning =
+        'Lower ambient particulate concentrations reduce acute bronchial irritation compared to Poor/Severe days, though traffic corridors still carry local spikes.';
+      limitations = `Avoid play directly beside arterial roads or construction dust.${freshnessSuffix}`;
     }
   }
   // 2. Window opening / ventilation
   else if (query.includes('window') || query.includes('ventilate') || query.includes('fresh air')) {
-    if (aqi >= 200) {
-      answer = `Do NOT open windows right now. Ambient outdoor air in ${aqData.locationName} is ${category} (AQI/Sub-Index ${aqi}). Opening windows will equalize indoor air with hazardous particulate concentrations within 10 to 15 minutes.`;
-      keyActions.push('Keep exterior windows and balcony doors tightly sealed.');
-      keyActions.push('Run your indoor air filtration / recirculating AC on fan mode.');
-      keyActions.push('If indoor air feels stuffy, limit cross-ventilation to a 5-minute draft strictly between 1:00 PM and 3:00 PM away from roads.');
+    if (aqi > 100 || aqData.freshnessStatus === 'stale') {
+      answer = `Do NOT open windows right now for sustained cross-ventilation. Ambient outdoor telemetry in ${aqData.locationName} shows ${metricLabel}${aqData.freshnessStatus === 'stale' ? ' (with stale timestamp warning)' : ''}. Opening windows lets outdoor particulate pollution enter indoor living spaces.`;
+      keyActions.push('Keep exterior windows and balcony doors closed.');
+      keyActions.push(
+        profile.homeCharacteristics.hasAirPurifier
+          ? 'Run your indoor HEPA purifier with bedroom doors closed and AC in recirculation mode if needed.'
+          : 'Reduce indoor sources (no incense/coils; use kitchen exhaust) and seal obvious window drafts.'
+      );
+      keyActions.push('If indoor rooms feel stuffy and visibility is clear, use only a brief 5–10 minute midday flush away from traffic.');
       affectedMembers.push('All household residents');
-      scientificReasoning = `Winter air stagnation traps surface particulates. Natural ventilation in high smog conditions significantly increases indoor PM2.5 without removing gaseous VOCs effectively.`;
-      limitations = 'Indoor CO2 may climb above 1000 ppm in tightly sealed bedrooms; perform brief staggered air flushes if drowsiness occurs.';
+      scientificReasoning =
+        'During winter boundary-layer stagnation, ambient fine particulates rapidly equilibrate indoors when windows remain open.';
+      limitations = `Indoor CO2 can accumulate in tightly sealed rooms; use brief staggered air flushes if rooms feel stuffy.${freshnessSuffix}`;
     } else {
-      answer = `Yes, you can safely open windows for natural ventilation. Outdoor air in ${aqData.locationName} is currently ${category} (${aqi}). Open opposing windows for 20 minutes to flush indoor carbon dioxide.`;
-      keyActions.push('Open opposing windows for 15 to 25 minutes for a clean cross-breeze.');
-      keyActions.push('Reseal windows by late afternoon before evening vehicular congestion begins.');
+      answer = `Brief natural ventilation is currently lower risk in ${aqData.locationName} (${metricLabel}). Open opposing windows for 15–20 minutes away from busy roads to refresh stale indoor air.`;
+      keyActions.push('Cross-ventilate for 15–20 minutes and close windows before evening rush hour.');
+      keyActions.push('Confirm no local waste burning or road dust is blowing toward the apartment before opening.');
       affectedMembers.push('All family members');
-      scientificReasoning = `Air quality is within compliant limits. Flushes indoor CO2, culinary odors, and volatile organic compounds.`;
-      limitations = 'Close windows immediately if local smoke or construction dust appears nearby.';
+      scientificReasoning =
+        'When outdoor particulates are within Good or Satisfactory bounds, short cross-ventilation dilutes indoor CO2, moisture, and cooking fumes.';
+      limitations = `Close windows immediately if neighborhood smoke or dust increases.${freshnessSuffix}`;
     }
   }
   // 3. Commute & Mask Routine
   else if (query.includes('commute') || query.includes('mask') || query.includes('bike') || query.includes('metro') || query.includes('travel')) {
-    answer = `For your daily commute in ${aqData.locationName} (${profile.commuteMode}, ${profile.commuteDistanceKm} km), protective precautions are strongly recommended under current ${category} air (${aqi}).`;
-    if (profile.commuteMode === 'twoWheeler') {
-      keyActions.push('Wear an exhalation-valved N95 / FFP2 respirator with an airtight nasal clip.');
-      keyActions.push('Wear wrap-around sunglasses or helmet visor down to prevent acidic particulate eye irritation.');
-      keyActions.push('Avoid drafting directly behind diesel trucks or older buses at traffic stops.');
-    } else if (profile.commuteMode === 'car') {
-      keyActions.push('Keep car AC set strictly to "Internal Recirculation" mode.');
-      keyActions.push('Check and clean cabin air filter every 5,000 km during winter smog season.');
+    answer = `For your commute in ${aqData.locationName} (${profile.commuteMode}, ${profile.commuteDistanceKm} km) under ${metricLabel}, protective precautions are recommended to reduce roadside PM2.5 inhalation.`;
+    if (profile.commuteMode === 'twoWheeler' || profile.commuteMode === 'walkCycle') {
+      keyActions.push('Wear a certified, tight-sealing N95 / FFP2 respirator over nose and chin.');
+      keyActions.push('Close helmet visor or wear wrap-around eye protection against coarse road dust.');
+      keyActions.push('Avoid idling directly behind diesel buses or heavy trucks at traffic junctions.');
+    } else if (profile.commuteMode === 'car' || profile.commuteMode === 'carpool') {
+      keyActions.push('Keep car AC set strictly to "Internal Recirculation" on congested arterial stretches.');
+      keyActions.push('Inspect and replace cabin particulate filters regularly during winter smog months.');
     } else {
-      keyActions.push('Opt for underground or closed-coach Metro over road transit where accessible.');
+      keyActions.push('Prefer enclosed Metro coaches over open roadside auto/two-wheeler legs where practical.');
     }
     affectedMembers.push('Daily commuters in the family');
-    scientificReasoning = `Roadside particulate concentrations at vehicle tailpipe height are 3 to 4 times higher than rooftop ambient monitoring stations.`;
-    limitations = 'Cloth masks provide under 30% filtration of fine PM2.5; only certified electrostatically charged N95/FFP2 masks are effective.';
+    scientificReasoning =
+      'On-road particulate concentrations near tailpipe height often exceed neighborhood rooftop or gridded averages due to direct exhaust plumes and resuspended road dust.';
+    limitations = `Cloth and loose surgical masks leak fine PM2.5 around edges; a tight-fitting N95/FFP2 respirator is required for meaningful particulate filtration.${freshnessSuffix}`;
   }
   // 4. Bedroom purifier & indoor air hacks
   else if (query.includes('bedroom') || query.includes('purifier') || query.includes('indoor') || query.includes('plant')) {
-    answer = `To maximize indoor air quality in your home under current ${category} conditions (${aqi}), focus on active filtration, bedroom pre-cleaning, and strict indoor source elimination.`;
-    keyActions.push('Pre-purify the bedroom by running the HEPA purifier on High for 45 minutes before sleep with doors closed.');
-    keyActions.push('Eliminate burning of mosquito coils and incense (agarbatti) in enclosed rooms. In particulate mass terms, 1 burning coil outputs PM2.5 mass comparable to multiple cigarettes.');
-    keyActions.push('Use damp microfiber mopping instead of dry broom sweeping to avoid re-suspending settled dust.');
-    keyActions.push('Note: Indoor plants do NOT filter PM2.5 particles; do not rely on them as substitutes for HEPA filters.');
+    answer = `Under current ${metricLabel} in ${aqData.locationName}, the highest-impact indoor steps are source elimination, bedroom sealing, and properly sized HEPA filtration.`;
+    keyActions.push('Run HEPA filtration in closed sleeping rooms before bedtime for cleaner overnight air.');
+    keyActions.push('Eliminate indoor mosquito coils and incense sticks (agarbatti); burn coils/dhoop only outdoors or use non-combustion alternatives.');
+    keyActions.push('Use wet or microfiber mopping rather than dry sweeping so settled dust stays trapped.');
+    keyActions.push('Do not rely on indoor houseplants to filter PM2.5; plants do not replace mechanical HEPA filtration.');
     affectedMembers.push('All household members');
-    scientificReasoning = `Creating an overnight clean-air sanctuary (< 15 µg/m³ PM2.5) during 8 hours of sleep allows bronchial cilia to clear daytime particulate loads and prevents nocturnal bronchospasms.`;
-    limitations = 'Commercial purifiers require door sealing; leaving bedroom doors ajar reduces effective clean air changes by over 60%.';
+    scientificReasoning =
+      'Controlling combustion indoors and running enclosed HEPA filtration lowers sustained overnight PM2.5 exposure during 7–8 hours of sleep.';
+    limitations = `Keeping doors open reduces effective clean air delivery inside the room because contaminated hall air continually enters.${freshnessSuffix}`;
   }
   // 5. Default contextual consultation
   else {
-    const aqiStatement = cpcb.meetsOfficialCriteria
-      ? `Current official CPCB AQI is ${cpcb.aqi} (${cpcb.category})`
-      : `Official CPCB AQI is unavailable (requires 3+ pollutants); prominent sub-index is ${cpcb.prominentPollutant?.subIndex ?? aqi} (${category})`;
-
-    answer = `VayuSathi AI is monitoring real-time telemetry in ${aqData.locationName}. ${aqiStatement}, with ${prominent} at ${pm25} µg/m³. Recommendations are calibrated for ${profile.name} (${profile.memberCount} members${profile.hasChildren ? ', with children' : ''}${profile.hasElderly ? ', with seniors' : ''}).`;
-    keyActions.push('Restrict prolonged outdoor exertion during morning (06:00–10:00 AM) and evening smog peaks.');
-    keyActions.push('Keep emergency inhalers accessible for members with respiratory vulnerabilities.');
-    keyActions.push('Utilize clean mass transit (Metro) over open-road transit.');
+    const pmStatement = pm25 !== null ? `, with PM2.5 estimated at ${pm25} µg/m³` : '';
+    answer = `VayuSathi AI reviewed ${aqData.locationName} (${metricLabel}${pmStatement}) for ${profile.name} (${profile.memberCount} members${profile.hasChildren ? ', children' : ''}${profile.hasElderly ? ', seniors' : ''}).`;
+    keyActions.push('Limit prolonged outdoor exertion during morning and evening smog accumulation periods.');
+    keyActions.push('Keep asthma/respiratory medication accessible if any family member has airway sensitivity.');
+    keyActions.push('Use closed-cabin or Metro transit and tight-fitting N95/FFP2 masks during elevated pollution.');
     affectedMembers.push('All family members');
-    scientificReasoning = `The Indian CPCB NAQI standard classifies ${category} air as causing respiratory illness and cardiovascular stress on prolonged exposure.`;
-    limitations = 'Local microclimates near industrial hubs or highways may experience higher particulate spikes than grid readings.';
+    scientificReasoning =
+      aqi >= 201
+        ? `Under CPCB ${category} conditions, fine particulates irritate airways and increase cardiopulmonary stress on prolonged exposure.`
+        : `Even under ${category} conditions, localized traffic corridors and indoor combustion sources can create acute particulate spikes.`;
+    limitations = `${aqData.spatialLimitation || 'Local microclimates near roads may differ from monitoring points.'}${freshnessSuffix}`;
   }
 
   return {
@@ -106,13 +151,7 @@ export function generateDeterministicAiResponse(
     affectedMembers,
     scientificReasoning,
     limitations,
-    groundedDataUsed: {
-      station: aqData.stationName,
-      cpcbAqi: aqi,
-      cpcbCategory: category,
-      prominentPollutant: prominent,
-      observationTime: aqData.observationTime,
-    },
+    groundedDataUsed: grounded,
     mode: 'deterministic-fallback',
     modelUsed: 'VayuSathi Deterministic Expert Engine (Offline Mode)',
   };

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GeocodeLocation, INDIAN_CITY_PRESETS } from '@/lib/geocoding';
 import { Translations } from '@/lib/i18n';
 import { X, Search, MapPin, Navigation, Loader2 } from 'lucide-react';
@@ -25,6 +25,15 @@ export const LocationSearchModal: React.FC<LocationSearchModalProps> = ({
   const [gpsLoading, setGpsLoading] = useState(false);
   const [results, setResults] = useState<GeocodeLocation[]>(INDIAN_CITY_PRESETS);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -85,7 +94,12 @@ export const LocationSearchModal: React.FC<LocationSearchModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.selectLocation}
+        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
             <h2 className="text-base font-bold text-slate-900">{t.selectLocation}</h2>
@@ -152,9 +166,32 @@ export const LocationSearchModal: React.FC<LocationSearchModalProps> = ({
           </div>
           <div className="max-h-60 overflow-y-auto space-y-1.5 divide-y divide-slate-100">
             {results.map((loc) => {
+              const coordsUnavailable = loc.coordinatesAvailable === false;
               const isSelected =
+                !coordsUnavailable &&
+                currentLocation.coordinatesAvailable !== false &&
                 Math.abs(loc.latitude - currentLocation.latitude) < 0.001 &&
                 Math.abs(loc.longitude - currentLocation.longitude) < 0.001;
+
+              if (coordsUnavailable) {
+                return (
+                  <div
+                    key={loc.id}
+                    className="w-full text-left p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">{loc.name}</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-amber-200 text-amber-900">
+                        Coordinates Unavailable
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-amber-800">
+                      Postal locality resolved ({loc.displayName}), but exact coordinates could not be verified. Search a nearby district/city or use GPS instead of substituting unrelated city coordinates.
+                    </p>
+                  </div>
+                );
+              }
+
               return (
                 <button
                   key={loc.id}

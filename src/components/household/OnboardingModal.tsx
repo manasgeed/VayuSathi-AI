@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { HouseholdProfile, CommuteMode, HousingType } from '@/lib/store/household';
+import React, { useState, useEffect } from 'react';
+import { HouseholdProfile, CommuteMode } from '@/lib/store/household';
 import { Translations } from '@/lib/i18n';
-import { X, Save, RotateCcw, Home, Users, HeartPulse, Bike } from 'lucide-react';
+import { X, Save, RotateCcw, Home, Users } from 'lucide-react';
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -24,6 +24,21 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [form, setForm] = useState<HouseholdProfile>({ ...currentProfile });
 
+  useEffect(() => {
+    if (isOpen) {
+      setForm({ ...currentProfile });
+    }
+  }, [isOpen, currentProfile]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -38,7 +53,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.householdProfile}
+        className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8"
+      >
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900">{t.householdProfile}</h2>

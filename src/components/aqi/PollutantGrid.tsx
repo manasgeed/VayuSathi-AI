@@ -4,7 +4,6 @@ import React from 'react';
 import { AirQualityData, PollutantKey } from '@/lib/aqi/types';
 import { CPCB_CATEGORIES, POLLUTANT_METADATA } from '@/lib/aqi/constants';
 import { Translations, Language } from '@/lib/i18n';
-import { Info, HelpCircle } from 'lucide-react';
 
 interface PollutantGridProps {
   data: AirQualityData;
@@ -50,7 +49,7 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({ data, lang, t }) =
                   <div className="text-xs text-slate-500 mt-1 font-medium">{meta.name}</div>
                 </div>
                 <div className="mt-4 text-[11px] text-slate-400 leading-tight">
-                  Sensor or satellite parameter not reported in current stream.
+                  Raw µg/m³ or mg/m³ concentration not reported directly in current feed.
                 </div>
               </div>
             );

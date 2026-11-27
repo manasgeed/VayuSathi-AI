@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   compareCommuteOptions,
   COMMUTE_MODES_DATA,
@@ -18,8 +18,6 @@ import {
   Leaf,
   ShieldCheck,
   TrendingDown,
-  Info,
-  Layers,
   ArrowRight,
 } from 'lucide-react';
 
@@ -31,7 +29,7 @@ interface CommuteAssistantProps {
 
 export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
   currentProfile,
-  lang,
+  lang: _lang,
   t,
 }) => {
   const [currentMode, setCurrentMode] = useState<CommuteMode>(currentProfile.commuteMode);
@@ -39,6 +37,12 @@ export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
     currentProfile.commuteMode === 'metro' ? 'bus' : 'metro'
   );
   const [distanceKm, setDistanceKm] = useState<number>(currentProfile.commuteDistanceKm || 12);
+
+  useEffect(() => {
+    setCurrentMode(currentProfile.commuteMode);
+    setAltMode(currentProfile.commuteMode === 'metro' ? 'bus' : 'metro');
+    setDistanceKm(currentProfile.commuteDistanceKm || 12);
+  }, [currentProfile]);
 
   const comparison = compareCommuteOptions(currentMode, altMode, distanceKm);
 

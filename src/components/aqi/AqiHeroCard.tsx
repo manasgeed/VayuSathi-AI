@@ -36,9 +36,22 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
 }) => {
   const cpcb = data.calculatedAqi;
   const isOfficial = cpcb.isOfficialRegulatory;
-  const displayAqi = isOfficial ? cpcb.officialAqi : (cpcb.indicativeIndex ?? cpcb.provisionalAqi);
-  const activeCategory = isOfficial ? cpcb.officialCategory : (cpcb.indicativeCategory ?? cpcb.provisionalCategory);
-  const categoryMeta = activeCategory ? CPCB_CATEGORIES[activeCategory] : CPCB_CATEGORIES.Moderate;
+  const isUnavailable =
+    data.dataType === 'unavailable' ||
+    data.freshnessStatus === 'insufficient-measurements' ||
+    data.freshnessStatus === 'location-unavailable' ||
+    data.freshnessStatus === 'provider-unavailable';
+  const displayAqi = isUnavailable
+    ? null
+    : isOfficial
+    ? cpcb.officialAqi
+    : (cpcb.indicativeIndex ?? cpcb.provisionalAqi);
+  const activeCategory = isUnavailable
+    ? null
+    : isOfficial
+    ? cpcb.officialCategory
+    : (cpcb.indicativeCategory ?? cpcb.provisionalCategory);
+  const categoryMeta = activeCategory ? CPCB_CATEGORIES[activeCategory] : null;
 
   const formatIST = (isoString: string) => {
     try {
@@ -69,14 +82,40 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
       case 'delayed':
         return 'bg-amber-100 text-amber-800 border-amber-300';
       case 'stale':
+      case 'insufficient-measurements':
+      case 'location-unavailable':
+      case 'provider-unavailable':
         return 'bg-red-100 text-red-800 border-red-300';
     }
   };
 
+  const getFreshnessLabel = (status: AirQualityData['freshnessStatus']) => {
+    switch (status) {
+      case 'fresh':
+        return t.aqi.freshnessFresh;
+      case 'delayed':
+        return t.aqi.freshnessDelayed;
+      case 'stale':
+        return t.aqi.freshnessStale;
+      case 'insufficient-measurements':
+        return lang === 'hi' ? 'अपर्याप्त मापन डेटा' : 'Insufficient Measurements';
+      case 'location-unavailable':
+        return lang === 'hi' ? 'निर्देशांक अनुपलब्ध' : 'Location Unavailable';
+      case 'provider-unavailable':
+        return lang === 'hi' ? 'डेटा प्रदाता अनुपलब्ध' : 'Provider Unavailable';
+    }
+  };
+
   const getDataTypeBadge = () => {
+    if (data.dataType === 'unavailable') {
+      return {
+        label: lang === 'hi' ? 'टेलीमेट्री अनुपलब्ध' : 'Telemetry Unavailable',
+        badgeClass: 'bg-red-50 text-red-900 border-red-300',
+      };
+    }
     if (data.dataType === 'ground-station-observation') {
       return {
-        label: 'In-Situ Ground Station (CPCB / CAAQMS Network)',
+        label: `In-Situ Ground Station (${data.provider})`,
         badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
       };
     }
@@ -113,12 +152,10 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
             >
               {data.freshnessStatus === 'fresh' && <CheckCircle2 className="w-3 h-3" />}
               {data.freshnessStatus === 'delayed' && <AlertTriangle className="w-3 h-3" />}
-              {data.freshnessStatus === 'stale' && <AlertCircle className="w-3 h-3" />}
-              {data.freshnessStatus === 'fresh'
-                ? t.aqi.freshnessFresh
-                : data.freshnessStatus === 'delayed'
-                ? t.aqi.freshnessDelayed
-                : t.aqi.freshnessStale}
+              {data.freshnessStatus !== 'fresh' && data.freshnessStatus !== 'delayed' && (
+                <AlertCircle className="w-3 h-3" />
+              )}
+              {getFreshnessLabel(data.freshnessStatus)}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
@@ -134,7 +171,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
           title="Fetch latest observation from external provider"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>Refresh Live Feed</span>
+          <span>{lang === 'hi' ? 'लाइव डेटा रिफ्रेश करें' : 'Refresh Live Feed'}</span>
         </button>
       </div>
 
@@ -143,25 +180,47 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
         {/* Left Column: Big AQI Number & Category */}
         <div className="lg:col-span-5 flex flex-col items-center sm:items-start">
           <div className="text-xs uppercase font-bold text-slate-500 tracking-wider mb-1">
-            {isOfficial ? 'Official CPCB NAQI (Regulatory)' : 'Indicative CPCB Breakpoint Estimate'}
+            {isOfficial
+              ? lang === 'hi'
+                ? 'आधिकारिक CPCB NAQI (नियामक)'
+                : 'Official CPCB NAQI (Regulatory)'
+              : data.dataType === 'ground-station-observation'
+              ? lang === 'hi'
+                ? 'सांकेतिक CPCB PM अनुमान (ग्राउंड स्टेशन)'
+                : 'Indicative CPCB PM Estimate (Ground Station)'
+              : lang === 'hi'
+              ? 'सांकेतिक CPCB अनुमान (मॉडल पूर्वानुमान)'
+              : 'Indicative CPCB Breakpoint Estimate (Model)'}
           </div>
 
           <div className="flex items-baseline gap-3">
             <div
-              className="text-6xl font-black tracking-tight"
-              style={{ color: categoryMeta.color }}
+              className="text-5xl sm:text-6xl font-black tracking-tight"
+              style={{ color: categoryMeta ? categoryMeta.color : '#475569' }}
             >
-              {displayAqi ?? 'N/A'}
+              {displayAqi ?? 'Unavailable'}
             </div>
             <div className="flex flex-col">
               <span
                 className="text-sm font-extrabold uppercase px-2.5 py-1 rounded-md text-white shadow-xs"
-                style={{ backgroundColor: categoryMeta.color }}
+                style={{ backgroundColor: categoryMeta ? categoryMeta.color : '#475569' }}
               >
-                {activeCategory ? (lang === 'hi' ? categoryMeta.labelHi : categoryMeta.label) : 'N/A'}
+                {activeCategory && categoryMeta
+                  ? lang === 'hi'
+                    ? categoryMeta.labelHi
+                    : categoryMeta.label
+                  : lang === 'hi'
+                  ? 'अनुपलब्ध'
+                  : 'Unavailable'}
               </span>
               <span className="text-[11px] text-slate-500 mt-1">
-                {isOfficial ? 'Statutory CPCB Scale (0 – 500)' : 'Non-Regulatory Model Forecast Proxy'}
+                {isUnavailable
+                  ? 'Verified environmental metrics unavailable'
+                  : isOfficial
+                  ? 'Statutory CPCB Scale (0 – 500)'
+                  : data.dataType === 'ground-station-observation'
+                  ? 'Non-Regulatory CPCB PM Estimate (US-EPA Source)'
+                  : 'Non-Regulatory Model Forecast Proxy'}
               </span>
             </div>
           </div>
@@ -196,14 +255,27 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
         {/* Right Column: Health Guidance & Provenance */}
         <div className="lg:col-span-7 space-y-4">
           {/* Health Impact Statement */}
-          <div
-            className={`p-4 rounded-xl border ${categoryMeta.borderColor} ${categoryMeta.bgColor}`}
-          >
-            <div className="text-xs font-bold text-slate-900 mb-1">Health Impact Summary</div>
-            <p className="text-xs leading-relaxed text-slate-800">
-              {lang === 'hi' ? categoryMeta.healthStatementHi : categoryMeta.healthStatement}
-            </p>
-          </div>
+          {categoryMeta ? (
+            <div
+              className={`p-4 rounded-xl border ${categoryMeta.borderColor} ${categoryMeta.bgColor}`}
+            >
+              <div className="text-xs font-bold text-slate-900 mb-1">Health Impact Summary</div>
+              <p className="text-xs leading-relaxed text-slate-800">
+                {lang === 'hi' ? categoryMeta.healthStatementHi : categoryMeta.healthStatement}
+              </p>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl border border-amber-300 bg-amber-50">
+              <div className="text-xs font-bold text-amber-950 mb-1">
+                Precautionary Health Notice (Telemetry Unavailable)
+              </div>
+              <p className="text-xs leading-relaxed text-amber-900">
+                Verified pollutant metrics could not be loaded for this location ({data.freshnessStatus}).
+                Do NOT assume outdoor air is clean. Watch for visible haze, wear a fitted N95/FFP2
+                mask near heavy traffic, and confirm readings on the official CPCB Sameer app.
+              </p>
+            </div>
+          )}
 
           {/* Spatial Limitation & Model Specs */}
           <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
