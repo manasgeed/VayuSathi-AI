@@ -8,6 +8,7 @@ import { AqiHeroCard } from '../aqi/AqiHeroCard';
 import { CpcbScaleGuide } from '../aqi/CpcbScaleGuide';
 import { PollutantGrid } from '../aqi/PollutantGrid';
 import { IndoorAirHub } from '../indoor/IndoorAirHub';
+import { CommuteAssistant } from '../commute/CommuteAssistant';
 import { DailyActionPlan } from '../planner/DailyActionPlan';
 import { CommunityHub } from '../community/CommunityHub';
 import { PersonaSwitcher } from '../household/PersonaSwitcher';
@@ -325,6 +326,7 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(screen.getByText('Lead')).toBeInTheDocument();
     // 7 unmonitored cards in mockCamsData (all except PM2.5)
     expect(screen.getAllByText('Unmonitored')).toHaveLength(7);
+    expect(screen.getByText('Indicative CPCB-breakpoint PM Score')).toBeInTheDocument();
 
     // Expand breakpoint table to confirm Pb 24h averaging and NAAQS annual standard distinction
     fireEvent.click(screen.getByRole('button', { name: /Inspect CPCB Table/i }));
@@ -369,6 +371,25 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(cadrSlider.value).toBe('800');
     fireEvent.blur(cadrInput);
     expect(cadrInput.value).toBe('800');
+
+    // Purifier CADR slider change synchronizes immediately back to numeric input
+    fireEvent.change(cadrSlider, { target: { value: '350' } });
+    expect(cadrInput.value).toBe('350');
+  });
+
+  it('keeps CommuteAssistant exposure copy accurate when alternative mode has higher inhalation than current mode', () => {
+    const t = getTranslations('en');
+    render(<CommuteAssistant currentProfile={JUDGE_PERSONAS.scenarioB} lang="en" t={t} />);
+
+    // Scenario B starts on Metro (0.2x) and defaults to WFH (0 kg CO2/mo)
+    const altSelect = screen.getByLabelText(/Eco-Friendly Alternative/i) as HTMLSelectElement;
+    expect(altSelect.value).toBe('wfh');
+
+    // Switching alternative comparison to open-window Bus (2.2x) must never say "drops to 2.2x"
+    fireEvent.change(altSelect, { target: { value: 'bus' } });
+    expect(screen.queryByText(/drops to 2\.2x/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Higher Inhalation/i)).toBeInTheDocument();
+    expect(screen.getByText(/exceeds Electric Metro \/ Rapid Rail \(0\.2x\)/i)).toBeInTheDocument();
   });
 });
 

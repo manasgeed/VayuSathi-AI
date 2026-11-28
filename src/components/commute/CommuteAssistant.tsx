@@ -35,17 +35,29 @@ export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
 }) => {
   const [currentMode, setCurrentMode] = useState<CommuteMode>(currentProfile.commuteMode);
   const [altMode, setAltMode] = useState<CommuteMode>(
-    currentProfile.commuteMode === 'metro' ? 'bus' : 'metro'
+    currentProfile.commuteMode === 'metro' ? 'wfh' : 'metro'
   );
   const [distanceKm, setDistanceKm] = useState<number>(currentProfile.commuteDistanceKm || 12);
 
   useEffect(() => {
     setCurrentMode(currentProfile.commuteMode);
-    setAltMode(currentProfile.commuteMode === 'metro' ? 'bus' : 'metro');
+    setAltMode(currentProfile.commuteMode === 'metro' ? 'wfh' : 'metro');
     setDistanceKm(currentProfile.commuteDistanceKm || 12);
   }, [currentProfile]);
 
   const comparison = compareCommuteOptions(currentMode, altMode, distanceKm);
+  const isExposureLower =
+    comparison.alternativeExposureMultiplier < comparison.currentExposureMultiplier;
+  const isExposureHigher =
+    comparison.alternativeExposureMultiplier > comparison.currentExposureMultiplier;
+  const pctExposureChangeAbs =
+    comparison.currentExposureMultiplier > 0
+      ? Math.round(
+          (Math.abs(comparison.currentExposureMultiplier - comparison.alternativeExposureMultiplier) /
+            comparison.currentExposureMultiplier) *
+            100
+        )
+      : 0;
 
   const getModeIcon = (mode: CommuteMode) => {
     switch (mode) {
@@ -161,7 +173,7 @@ export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-500">Cleaner exposure & carbon alternative</p>
+            <p className="text-[11px] text-slate-500">Select comparison travel mode</p>
           </div>
         </div>
 
@@ -197,7 +209,11 @@ export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[10px] uppercase tracking-wider text-[#047857] font-bold">
-                Cleaner Alternative
+                {comparison.monthlyCo2SavedKg > 0 && !isExposureHigher
+                  ? 'Cleaner Alternative'
+                  : comparison.monthlyCo2SavedKg > 0
+                  ? 'Lower-Carbon Alternative'
+                  : 'Comparison Alternative'}
               </div>
               <div className="text-xs font-extrabold text-[#071B2B] truncate">
                 {comparison.alternativeMode.name}
@@ -232,11 +248,29 @@ export const CommuteAssistant: React.FC<CommuteAssistantProps> = ({
               {t.commute.pollutionExposure}
             </div>
             <div className="text-2xl sm:text-3xl font-black text-[#071B2B] mt-1.5 tabular-nums">
-              {comparison.pctExposureReduction}%{' '}
-              <span className="text-xs font-semibold text-[#0284C7]">Lower Inhalation</span>
+              {isExposureLower ? (
+                <>
+                  {comparison.pctExposureReduction}%{' '}
+                  <span className="text-xs font-semibold text-[#0284C7]">Lower Inhalation</span>
+                </>
+              ) : isExposureHigher ? (
+                <>
+                  +{pctExposureChangeAbs}%{' '}
+                  <span className="text-xs font-semibold text-amber-700">Higher Inhalation</span>
+                </>
+              ) : (
+                <>
+                  0%{' '}
+                  <span className="text-xs font-semibold text-slate-600">Equal Exposure</span>
+                </>
+              )}
             </div>
             <div className="text-[11px] text-sky-900 mt-1 font-semibold tabular-nums">
-              Inhalation multiplier drops to {comparison.alternativeExposureMultiplier}x
+              {isExposureLower
+                ? `Inhalation factor drops from ${comparison.currentExposureMultiplier}x to ${comparison.alternativeExposureMultiplier}x`
+                : isExposureHigher
+                ? `Alternative (${comparison.alternativeExposureMultiplier}x) exceeds ${comparison.currentMode.name} (${comparison.currentExposureMultiplier}x)`
+                : `Maintains ${comparison.alternativeExposureMultiplier}x in-transit exposure factor`}
             </div>
           </div>
 

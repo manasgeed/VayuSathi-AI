@@ -116,14 +116,14 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({ data, lang, t }) =
                   </span>
                 </div>
 
-                {/* Indicative PM Score + Micro Severity Bar */}
+                {/* Indicative CPCB-breakpoint PM Score + Micro Severity Bar */}
                 <div className="mt-1.5 space-y-1">
-                  <div className="flex items-baseline justify-between">
+                  <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[11px] font-medium text-slate-500">
-                      Indicative PM Score
+                      Indicative CPCB-breakpoint PM Score
                     </span>
                     <span
-                      className="text-sm font-black tabular-nums"
+                      className="text-sm font-black tabular-nums shrink-0"
                       style={{ color: category?.color || '#334155' }}
                     >
                       {reading.subIndex ?? 'N/A'}

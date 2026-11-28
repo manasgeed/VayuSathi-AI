@@ -56,6 +56,22 @@ function invertUsEpaPm10Iaqi(iaqi: number): number | undefined {
   return undefined;
 }
 
+const MAX_WAQI_STATION_DISTANCE_KM = 50;
+
+/**
+ * Computes great-circle distance (km) between two WGS-84 coordinates.
+ */
+function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * earthRadiusKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 export class WaqiProvider implements IAirQualityProvider {
   readonly id = 'waqi';
   readonly displayName = 'World Air Quality Index (WAQI) / Ground Monitoring Stations';
@@ -98,6 +114,22 @@ export class WaqiProvider implements IAirQualityProvider {
     }
 
     const data = json.data;
+    if (
+      Array.isArray(data.city?.geo) &&
+      data.city.geo.length >= 2 &&
+      typeof data.city.geo[0] === 'number' &&
+      typeof data.city.geo[1] === 'number' &&
+      Number.isFinite(data.city.geo[0]) &&
+      Number.isFinite(data.city.geo[1])
+    ) {
+      const distanceKm = calculateDistanceKm(lat, lon, data.city.geo[0], data.city.geo[1]);
+      if (distanceKm > MAX_WAQI_STATION_DISTANCE_KM) {
+        throw new Error(
+          `WAQI resolved distant station (${Math.round(distanceKm)} km > ${MAX_WAQI_STATION_DISTANCE_KM} km radius); falling back to regional CAMS forecast.`
+        );
+      }
+    }
+
     const iaqi = data.iaqi || {};
 
     // Extract originating agency attributions & WAQI attribution as mandated by WAQI Terms
