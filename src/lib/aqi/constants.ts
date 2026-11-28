@@ -139,9 +139,13 @@ export const POLLUTANT_BREAKPOINTS: Record<PollutantKey, PollutantBreakpoint[]> 
     { bLow: 1201, bHigh: 1800, iLow: 301, iHigh: 400, category: 'Very Poor' },
     { bLow: 1801, bHigh: 2500, iLow: 401, iHigh: 500, category: 'Severe' },
   ],
-  // Lead (Pb) — CPCB 2014 annual-average breakpoints (µg/m³).
-  // Note: Pb uses annual averaging, unlike most other pollutants (24-hour).
-  // Real-time feeds (WAQI/CAMS) almost never report Pb; display 'Unmonitored' in practice.
+  // Lead (Pb) — CPCB 2014 National AQI 24-hour averaging breakpoints (µg/m³).
+  // Note: The Indian National AQI table specifies a 24-hour averaging period for Pb
+  // (0–0.5, 0.51–1.0, 1.01–2.0, 2.01–3.0, 3.01–3.5, >3.5 µg/m³). Keep this distinct from
+  // India's separate CPCB National Ambient Air Quality Standard (NAAQS) annual limit of 0.50 µg/m³
+  // (and 24-hour NAAQS limit of 1.0 µg/m³). Only calculate a Pb AQI sub-index from a valid
+  // 24-hour averaged concentration (never from an instantaneous reading).
+  // Real-time feeds (WAQI/CAMS) do not report 24-hour Pb; keep Pb 'Unmonitored' when absent.
   pb: [
     { bLow: 0,    bHigh: 0.5,  iLow: 0,   iHigh: 50,  category: 'Good' },
     { bLow: 0.51, bHigh: 1.0,  iLow: 51,  iHigh: 100, category: 'Satisfactory' },
@@ -158,7 +162,7 @@ export const POLLUTANT_METADATA: Record<
     name: string;
     formula: string;
     unit: 'µg/m³' | 'mg/m³';
-    averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly' | 'Annual';
+    averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly';
     description: string;
   }
 > = {
@@ -215,7 +219,8 @@ export const POLLUTANT_METADATA: Record<
     name: 'Lead',
     formula: 'Pb',
     unit: 'µg/m³',
-    averagingPeriod: 'Annual',
-    description: 'Toxic heavy metal from leaded fuel residues, smelters, and paint; causes neurological damage especially in children.',
+    averagingPeriod: '24-hour',
+    description:
+      'Toxic heavy metal from leaded fuel residues, smelters, and paint; causes neurological damage especially in children. Indian National AQI evaluates Pb over 24 hours (distinct from the 0.50 µg/m³ annual NAAQS standard).',
   },
 };

@@ -6,6 +6,7 @@ import { Sparkline } from '../shared/Sparkline';
 import { HourlyTrendCard } from '../aqi/HourlyTrendCard';
 import { AqiHeroCard } from '../aqi/AqiHeroCard';
 import { CpcbScaleGuide } from '../aqi/CpcbScaleGuide';
+import { PollutantGrid } from '../aqi/PollutantGrid';
 import { IndoorAirHub } from '../indoor/IndoorAirHub';
 import { DailyActionPlan } from '../planner/DailyActionPlan';
 import { CommunityHub } from '../community/CommunityHub';
@@ -301,6 +302,34 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(screen.getByText(/Illustrative Local Simulation/i)).toBeInTheDocument();
     expect(screen.getAllByText(/no shared neighborhood backend/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Simulation Disclosure:/i)).toBeInTheDocument();
+  });
+
+  it('renders all 8 CPCB pollutants in PollutantGrid with Lead (Pb) shown as Unmonitored when null, and displays 24h Pb breakpoints in CpcbScaleGuide', () => {
+    const t = getTranslations('en');
+    render(
+      <>
+        <PollutantGrid data={mockCamsData} lang="en" t={t} />
+        <CpcbScaleGuide currentAqi={185} currentCategory="Moderate" lang="en" t={t} />
+      </>
+    );
+
+    // All 8 CPCB pollutant formulas render
+    expect(screen.getByText('PM₂.₅')).toBeInTheDocument();
+    expect(screen.getByText('PM₁₀')).toBeInTheDocument();
+    expect(screen.getByText('NO₂')).toBeInTheDocument();
+    expect(screen.getByText('SO₂')).toBeInTheDocument();
+    expect(screen.getByText('CO')).toBeInTheDocument();
+    expect(screen.getByText('O₃')).toBeInTheDocument();
+    expect(screen.getByText('NH₃')).toBeInTheDocument();
+    expect(screen.getByText('Pb')).toBeInTheDocument();
+    expect(screen.getByText('Lead')).toBeInTheDocument();
+    // 7 unmonitored cards in mockCamsData (all except PM2.5)
+    expect(screen.getAllByText('Unmonitored')).toHaveLength(7);
+
+    // Expand breakpoint table to confirm Pb 24h averaging and NAAQS annual standard distinction
+    fireEvent.click(screen.getByRole('button', { name: /Inspect CPCB Table/i }));
+    expect(screen.getByText(/Pb \(24h, µg\/m³\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/annual limit of 0\.50 µg\/m³/i)).toBeInTheDocument();
   });
 });
 

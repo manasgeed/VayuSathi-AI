@@ -4,8 +4,10 @@ import { calculateCpcbAqi, calculateSubIndex, evaluateFreshness } from '../aqi/c
 import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
 
 /**
- * Inverts a US EPA AQI (NowCast 0-500) sub-index reported by WAQI `iaqi`
+ * Inverts a US EPA-scale pollutant-specific index (0-500) reported by WAQI `iaqi`
  * back into approximate concentration (µg/m³) for indicative CPCB breakpoint comparison.
+ * Note: Generic WAQI feed payloads do not confirm a specific averaging formula for these indices,
+ * so indices are described strictly as US EPA-scale AQI and pollutant-specific indices reported by WAQI.
  *
  * US EPA PM2.5 (2024 EPA Breakpoints, µg/m³):
  * 0-50: 0.0-9.0 | 51-100: 9.1-35.4 | 101-150: 35.5-55.4 | 151-200: 55.5-125.4
@@ -121,13 +123,13 @@ export class WaqiProvider implements IAirQualityProvider {
 
     const attributionText = `${originatingAgency} via World Air Quality Index Project (waqi.info)`;
 
-    // WAQI `iaqi` values are US-EPA NowCast AQI sub-indices (NOT raw µg/m³ or mg/m³ concentrations).
+    // WAQI `iaqi` values are US EPA-scale pollutant-specific indices (NOT raw µg/m³ or mg/m³ concentrations).
     // Invert particulate IAQI back to estimated µg/m³ so CPCB breakpoints never double-convert an index.
     const estPm25 = typeof iaqi.pm25?.v === 'number' ? invertUsEpaPm25Iaqi(iaqi.pm25.v) : undefined;
     const estPm10 = typeof iaqi.pm10?.v === 'number' ? invertUsEpaPm10Iaqi(iaqi.pm10.v) : undefined;
 
-    // Because WAQI exposes US-EPA NowCast sub-indices rather than statutory 24-hr raw CPCB averages (>=16 hrs),
-    // `officialAqi` remains null and an Indicative CPCB Breakpoint Estimate is reported alongside native US-EPA AQI.
+    // Because WAQI reports a US EPA-scale AQI and pollutant-specific indices rather than statutory 24-hr raw CPCB averages (>=16 hrs),
+    // `officialAqi` remains null and an Indicative CPCB Breakpoint Estimate is reported alongside native US EPA-scale AQI.
     const calculatedAqi = calculateCpcbAqi(
       {
         pm25: estPm25,
@@ -138,7 +140,7 @@ export class WaqiProvider implements IAirQualityProvider {
         hasSufficientAveraging: false,
         nonRegulatoryLabel: 'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)',
         criteriaReasonOverride:
-          'Verified physical ground station via WAQI, which provides US-EPA NowCast IAQI sub-indices rather than raw 24-hr/8-hr CPCB concentrations (≥16 hrs). Primary station US-EPA AQI is displayed separately alongside an indicative CPCB particulate equivalent.',
+          'Verified physical ground station via WAQI, which reports a US EPA-scale AQI and pollutant-specific indices rather than raw 24-hr/8-hr CPCB concentrations (≥16 hrs). The reported US EPA-scale AQI is displayed separately alongside an indicative CPCB-breakpoint PM estimate.',
       }
     );
 
@@ -169,7 +171,8 @@ export class WaqiProvider implements IAirQualityProvider {
     const pollutants: Record<PollutantKey, PollutantReading | null> = {
       pm25: buildInvertedReading('pm25', estPm25, iaqi.pm25?.v),
       pm10: buildInvertedReading('pm10', estPm10, iaqi.pm10?.v),
-      // Gaseous WAQI iaqi values are US-EPA sub-indices based on ppm/ppb; omitted here to avoid mixed-scale unit errors.
+      // Gaseous WAQI iaqi values are US-EPA pollutant-specific indices (ppm/ppb); omitted here to avoid mixed-scale unit errors.
+      // Pb is Unmonitored in WAQI feeds and must never be calculated from non-24-hour instantaneous indices.
       no2: null,
       so2: null,
       co: null,

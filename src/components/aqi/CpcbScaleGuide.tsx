@@ -135,6 +135,8 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
                 <th className="p-2 border border-slate-200">SO2 (24h, µg/m³)</th>
                 <th className="p-2 border border-slate-200">CO (8h, mg/m³)</th>
                 <th className="p-2 border border-slate-200">O3 (8h, µg/m³)</th>
+                <th className="p-2 border border-slate-200">NH3 (24h, µg/m³)</th>
+                <th className="p-2 border border-slate-200">Pb (24h, µg/m³)</th>
               </tr>
             </thead>
             <tbody>
@@ -155,6 +157,8 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
                     <td className="p-2 border border-slate-200">{getBp('so2')}</td>
                     <td className="p-2 border border-slate-200">{getBp('co')}</td>
                     <td className="p-2 border border-slate-200">{getBp('o3')}</td>
+                    <td className="p-2 border border-slate-200">{getBp('nh3')}</td>
+                    <td className="p-2 border border-slate-200">{getBp('pb')}</td>
                   </tr>
                 );
               })}
@@ -162,6 +166,9 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
           </table>
           <p className="mt-2 text-[11px] text-slate-500">
             *CPCB Regulation: Calculation requires minimum 3 monitored pollutants with at least one particulate matter (PM2.5 or PM10). Overall AQI is the maximum of all computed sub-indices.
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            *Lead (Pb) Averaging Distinction: The Indian National AQI breakpoint table specifies Pb using a 24-hour averaging period (µg/m³), separate from India&apos;s CPCB National Ambient Air Quality Standard (NAAQS) annual limit of 0.50 µg/m³ (and 24-hour ambient standard of 1.0 µg/m³). Pb AQI sub-indices are only computed from valid 24-hour averaged concentrations, never instantaneous readings.
           </p>
         </div>
       )}

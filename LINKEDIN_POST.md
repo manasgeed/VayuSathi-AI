@@ -20,8 +20,8 @@ Two households in the same city with different routines, children, elderly senio
 
 ### 💡 What VayuSathi AI Delivers
 1. **100% Genuine Environmental Data & CPCB NAQI Separation:**
-   - Ingests live telemetry from **WAQI ground station feeds** (`cache: 'no-store'`, US-EPA NowCast + originating agency attribution) and **Copernicus CAMS Global atmospheric forecasts** (~45 km grid via Open-Meteo).
-   - Computes CPCB NAQI sub-indices mathematically across PM2.5, PM10, NO₂, SO₂, CO, O₃, and NH₃ following CPCB 2014 breakpoints.
+   - Ingests live telemetry from **WAQI ground station feeds** (`cache: 'no-store'`, US EPA-scale AQI & pollutant-specific indices + originating agency attribution) and **Copernicus CAMS Global atmospheric forecasts** (~45 km grid via Open-Meteo).
+   - Computes CPCB NAQI breakpoints across PM2.5, PM10, NO₂, SO₂, CO, O₃, NH₃, and 24-hr Pb following CPCB 2014 breakpoints.
    - Strictly separates **Official CPCB NAQI** (only when statutory ≥3-pollutant, PM, and 16-hr criteria hold) from clearly labeled **Indicative CPCB Estimates** and **Provider Native AQI** — and keeps metrics explicitly unavailable (`null`, zero fake `0`/`50`/`Good` defaults) on sensor or provider outages.
    - Separates observation/forecast valid timestamps from server retrieval timestamps and surfaces freshness states (`fresh`, `delayed`, `stale`, `insufficient-measurements`).
 2. **Personalized Diurnal Action Planner:**
@@ -46,7 +46,7 @@ Two households in the same city with different routines, children, elderly senio
   - Exact mathematical CPCB breakpoint interpolation formulas, strict Official vs Indicative NAQI separation, and missing-data unavailability states.
   - WAQI zero-caching compliance (`no-store`) alongside short-TTL CAMS Global forecast caching with immutable timestamps.
   - Physics-based CADR exponential decay equations and ARAI transport comparison benchmarks.
-  - Hardened Next.js API security (strict schemas, payload bounds, proxy-safe rate limiting, zero secret exposure) and **75 automated tests across 11 Vitest suites** covering math, geocoding, security, providers, UI accessibility, and API routes.
+  - Hardened Next.js API security (strict schemas, payload bounds, proxy-safe rate limiting, zero secret exposure) and **87 automated tests across 11 Vitest suites** covering math, geocoding, security, providers, UI accessibility, and API routes.
 
 Check out the live repository and demo below! 👇
 

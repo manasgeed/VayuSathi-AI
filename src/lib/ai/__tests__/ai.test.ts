@@ -1,6 +1,7 @@
 ﻿import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateDeterministicAiResponse } from '../fallback';
 import { askVayuSathiAssistant } from '../gemini';
+import { buildSystemPrompt, buildContextualUserPrompt } from '../prompt';
 import { aiResponseSchema } from '../types';
 import { JUDGE_PERSONAS } from '../../store/household';
 import { AirQualityData } from '../../aqi/types';
@@ -268,6 +269,20 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
     } else {
       delete process.env.GEMINI_API_KEY;
     }
+  });
+
+  it('uses accurate WAQI US EPA-scale wording without NowCast claims and marks missing Pb Unmonitored in prompts', () => {
+    const sysPrompt = buildSystemPrompt();
+    expect(sysPrompt).not.toMatch(/nowcast/i);
+    expect(sysPrompt).toContain('US EPA-scale AQI and pollutant-specific indices');
+
+    const userPrompt = buildContextualUserPrompt(
+      'How is air quality today?',
+      mockIndicativeWaqiData,
+      JUDGE_PERSONAS.scenarioA
+    );
+    expect(userPrompt).toContain('US EPA-scale AQI reported by WAQI');
+    expect(userPrompt).toContain('Pb (24-hr): Unmonitored');
   });
 });
 

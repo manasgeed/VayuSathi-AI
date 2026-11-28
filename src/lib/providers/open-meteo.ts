@@ -137,7 +137,9 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       if (concentration === undefined || isNaN(concentration) || concentration < 0) {
         return null;
       }
-      const sub = calculateSubIndex(key, concentration);
+      const sub = calculateSubIndex(key, concentration, {
+        averagingPeriod: key === 'pb' ? 'Instantaneous/Hourly' : undefined,
+      });
       const meta = POLLUTANT_METADATA[key];
       return {
         key,
@@ -162,6 +164,7 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       co: buildReading('co', rawCoMg !== undefined ? Math.round(rawCoMg * 100) / 100 : undefined, 'mg/m³'),
       o3: buildReading('o3', rawO3, 'µg/m³'),
       nh3: null,
+      // Open-Meteo CAMS does not provide Lead (Pb); 24-hr averaging is required for Pb AQI sub-index.
       pb: null,
     };
 

@@ -22,10 +22,10 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ### 1. Genuine Real-Time Environmental Data & CPCB Methodology
 - **Zero Fabricated Numbers:** Unlike naive wrappers, VayuSathi AI **never** uses mock or hardcoded pollution numbers as live data, and strictly prevents Gemini from inventing AQI measurements.
-- **CPCB NAQI Breakpoint Engine:** Computes Indian sub-indices for PM2.5, PM10, NO₂, SO₂, CO, O₃, and NH₃ following the official CPCB standard (October 2014).
+- **CPCB NAQI Breakpoint Engine:** Computes Indian sub-indices for all 8 CPCB pollutants (PM2.5, PM10, NO₂, SO₂, CO, O₃, NH₃, and 24-hr Pb) following the official CPCB standard (October 2014).
 - **Strict Compliance Rules Enforced:** Follows CPCB NAQI criteria: at least 3 monitored pollutants with at least one particulate matter indicator (PM2.5 or PM10). If insufficient pollutants exist, **official CPCB AQI is NOT published**; instead, individual valid pollutant sub-indices and a provisional reference index are provided with transparent limitation notices.
 - **Atmospheric Model vs Ground Station Distinction:** Explicitly distinguishes between **CAMS Global Numerical Atmospheric Forecast (Copernicus / ECMWF)** (~45 km / 0.4° regional grid) and **In-Situ Ground Station Monitors (CPCB / State Pollution Control Boards)**.
-- **Regulatory CPCB NAQI vs Indicative Estimate vs Provider Native Separation:** Strictly separates **Official CPCB NAQI (Regulatory)** (≥16 hours continuous ground monitoring across ≥3 pollutants including PM2.5/PM10) from **Indicative CPCB Breakpoint Estimates** and **Provider Native AQI** (EAQI / US-EPA NowCast). Nullable fields remain `null` when unavailable—zero `0`, `50`, `100`, `Good`, or `Moderate` placeholder substitution.
+- **Regulatory CPCB NAQI vs Indicative Estimate vs Provider Native Separation:** Strictly separates **Official CPCB NAQI (Regulatory)** (≥16 hours continuous ground monitoring across ≥3 pollutants including PM2.5/PM10) from **Indicative CPCB Breakpoint Estimates** and **Provider Native AQI** (EAQI / US EPA-scale AQI reported by WAQI). Nullable fields remain `null` when unavailable—zero `0`, `50`, `100`, `Good`, or `Moderate` placeholder substitution.
 - **Explicit Availability & Freshness States:** Classifies data into `fresh`, `delayed`, `stale`, `insufficient-measurements`, `location-unavailable`, and `provider-unavailable`, surfacing precautionary guidance whenever live readings are missing or stale.
 - **Timestamp & Scale Separation:** Displays Observation/Forecast Valid Time separately from Server Retrieval Time and identifies AQI scale names explicitly.
 
@@ -115,9 +115,9 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ## 🧪 Automated Testing Suite
 
-VayuSathi AI includes **75 automated tests across 11 test suites** covering math, geocoding, security, providers, UI rendering, accessibility, and API routes:
+VayuSathi AI includes **87 automated tests across 11 test suites** covering math, geocoding, security, providers, UI rendering, accessibility, and API routes:
 
-1. **CPCB Breakpoints, Availability & Math (`src/lib/aqi/__tests__/cpcb.test.ts` - 15 tests)**
+1. **CPCB Breakpoints, Availability & Math (`src/lib/aqi/__tests__/cpcb.test.ts` - 25 tests)**
 2. **Modular Data Providers & WAQI Zero-Caching Compliance (`src/lib/providers/__tests__/provider.test.ts` - 3 tests)**
 3. **PIN & City Geocoding Integrity (`src/lib/geocoding/__tests__/geocoding.test.ts` - 2 tests)**
 4. **API Rate Limiter & Prompt Guard (`src/lib/security/__tests__/rateLimit.test.ts` - 6 tests)**
@@ -126,13 +126,13 @@ VayuSathi AI includes **75 automated tests across 11 test suites** covering math
 7. **Indoor Air CADR Engine (`src/lib/calculators/__tests__/cadr.test.ts` - 3 tests)**
 8. **Sustainable Commute Calculations (`src/lib/calculators/__tests__/commute.test.ts` - 2 tests)**
 9. **Community Simulation & Bulletins (`src/lib/calculators/__tests__/community.test.ts` - 4 tests)**
-10. **Gemini GenAI & Offline Fallback (`src/lib/ai/__tests__/ai.test.ts` - 7 tests)**
-11. **JSDOM UI Rendering, Unavailability States & Accessibility (`src/components/__tests__/ui.test.tsx` - 11 tests)**
+10. **Gemini GenAI & Offline Fallback (`src/lib/ai/__tests__/ai.test.ts` - 8 tests)**
+11. **JSDOM UI Rendering, Unavailability States & Accessibility (`src/components/__tests__/ui.test.tsx` - 12 tests)**
 
 Run lint, tests, and production build:
 ```bash
 npm run lint   # oxlint --deny-warnings && tsc --noEmit
-npm test       # vitest run (all 75 tests)
+npm test       # vitest run (all 87 tests)
 npm run build
 ```
 
@@ -189,7 +189,7 @@ npm start
 | **Code Quality** | Modular architecture, `oxlint --deny-warnings`, strict `tsc --noEmit`, Zod runtime validation, GitHub CI workflow (`.github/workflows/ci.yml`). See [CODE_QUALITY.md](./CODE_QUALITY.md). |
 | **Security** | Zero browser keys, strict CSP (`connect-src 'self'`), server-side chat AQI fetch, prompt-injection defense, proxy-safe rate limits (`20/min` chat, `60/min` data), WAQI `no-store`. See [SECURITY.md](./SECURITY.md). |
 | **Efficiency** | Inline SVG sparklines (zero chart library bloat), `React.memo`, CAMS 10-min forecast cache. See [EFFICIENCY.md](./EFFICIENCY.md). |
-| **Testing** | 75 Vitest tests across 11 Node & JSDOM suites covering math, geocoding, rate-limits, prompt guard, WAQI compliance, UI unavailability states, accessibility, and API routes. See [TESTING.md](./TESTING.md). |
+| **Testing** | 87 Vitest tests across 11 Node & JSDOM suites covering math, geocoding, rate-limits, prompt guard, WAQI compliance, UI unavailability states, accessibility, and API routes. See [TESTING.md](./TESTING.md). |
 | **Accessibility** | Skip-to-content link, `:focus-visible`, ARIA `tablist`/`tab`/`tabpanel`, `.sr-only` chart twins, EN/HI bilingual toggle. See [ACCESSIBILITY.md](./ACCESSIBILITY.md). |
 | **Problem Statement Alignment** | Covers all Challenge 06 pillars: Live WAQI/CAMS + CPCB math, Daily Planner, CADR & IAQ Hacks, Clean Commute, Community Hub, and `@google/genai` Assistant. See [PROBLEM_ALIGNMENT.md](./PROBLEM_ALIGNMENT.md). |
 

@@ -4,6 +4,7 @@ import {
   CpcbCategory,
   EnvironmentalAvailabilityState,
   PollutantKey,
+  PollutantReading,
 } from './types';
 import {
   POLLUTANT_BREAKPOINTS,
@@ -13,14 +14,30 @@ import {
 /**
  * Calculates the CPCB Indicative Breakpoint Score for an individual pollutant concentration.
  * Formula: I = I_low + ((I_high - I_low) / (B_high - B_low)) * (C - B_low)
- * 
+ *
  * Rounding: CPCB NAQI methodology rounds sub-indices to the nearest integer.
+ *
+ * Lead (Pb) Rule: The Indian National AQI specifies Pb on a 24-hour averaging period.
+ * A Pb sub-index must ONLY be calculated from a valid 24-hour averaged concentration,
+ * never from an instantaneous or sub-24-hour reading.
  */
 export function calculateSubIndex(
   pollutant: PollutantKey,
-  concentration: number
+  concentration: number,
+  options?: {
+    averagingPeriod?: PollutantReading['averagingPeriod'];
+  }
 ): { subIndex: number; category: CpcbCategory } | null {
   if (concentration < 0 || isNaN(concentration) || concentration === null || concentration === undefined) {
+    return null;
+  }
+
+  // Only calculate a Pb AQI sub-index from a valid 24-hour averaged concentration.
+  if (
+    pollutant === 'pb' &&
+    options?.averagingPeriod !== undefined &&
+    options.averagingPeriod !== '24-hour'
+  ) {
     return null;
   }
 
@@ -77,7 +94,7 @@ export function getCategoryFromAqi(aqi: number): CpcbCategory {
  * 5. CRITICAL AUDIT RULE: If minimum criteria are not met, DO NOT publish an official CPCB AQI.
  *    In such cases, `officialAqi` and `officialCategory` MUST be null.
  * 6. Averaging Period Requirement: Official statutory CPCB NAQI requires in-situ physical ground station
- *    monitoring with minimum 16 hours of continuous data over 24 hours (8 hours for CO/O3).
+ *    monitoring with minimum 16 hours of continuous data over 24 hours (8 hours for CO/O3; 24-hour average for Pb, distinct from the 0.50 µg/m³ annual NAAQS standard).
  * 7. Model Separation: Gridded numerical composition forecasts (e.g. Copernicus CAMS Global ~45 km)
  *    MUST NOT be presented as official CPCB NAQI. They are reported as Indicative Breakpoint Estimates.
  */
@@ -88,6 +105,7 @@ export function calculateCpcbAqi(
     hasSufficientAveraging?: boolean;
     criteriaReasonOverride?: string;
     nonRegulatoryLabel?: CpcbCalculationResult['indexTypeLabel'];
+    averagingPeriods?: Partial<Record<PollutantKey, PollutantReading['averagingPeriod']>>;
   }
 ): CpcbCalculationResult {
   // Pure algorithm calls default to ground station with averaging for statutory testing,
@@ -116,7 +134,13 @@ export function calculateCpcbAqi(
   for (const key of keys) {
     const val = pollutants[key];
     if (val !== undefined && val !== null && !isNaN(val) && val >= 0) {
-      const res = calculateSubIndex(key, val);
+      // Never compute a Pb AQI sub-index from instantaneous/hourly/model-step readings;
+      // Pb strictly requires a valid 24-hour averaged ground concentration.
+      const averagingPeriod =
+        key === 'pb'
+          ? options?.averagingPeriods?.pb ?? (isGround && hasAveraging ? '24-hour' : 'Instantaneous/Hourly')
+          : options?.averagingPeriods?.[key];
+      const res = calculateSubIndex(key, val, { averagingPeriod });
       if (res !== null) {
         subIndices[key] = res.subIndex;
         validPollutantCount++;

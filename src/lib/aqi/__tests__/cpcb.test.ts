@@ -6,6 +6,7 @@ import {
   extractSafeAqiMetric,
   buildUnavailableAirQualityData,
 } from '../cpcb';
+import { POLLUTANT_METADATA } from '../constants';
 
 describe('CPCB Sub-Index Calculations & Linear Interpolation', () => {
   it('correctly calculates PM2.5 breakpoints and categories', () => {
@@ -217,10 +218,16 @@ describe('Unavailable & Safe Metric Extraction', () => {
   });
 });
 
-describe('Lead (Pb) Pollutant — CPCB Breakpoints & Unmonitored Handling', () => {
-  it('calculates Pb Good indicative score for low annual concentration', () => {
-    // 0.3 µg/m³ falls in Good range (0–0.5 → 0–50)
-    const result = calculateSubIndex('pb', 0.3);
+describe('Lead (Pb) Pollutant — CPCB 24-Hour Breakpoints & Unmonitored Handling', () => {
+  it('specifies 24-hour averaging period metadata for Pb (not Annual NAAQS)', () => {
+    expect(POLLUTANT_METADATA.pb.averagingPeriod).toBe('24-hour');
+    expect(POLLUTANT_METADATA.pb.unit).toBe('µg/m³');
+    expect(POLLUTANT_METADATA.pb.description).toContain('0.50 µg/m³ annual NAAQS standard');
+  });
+
+  it('calculates Pb Good indicative score for valid 24-hour averaged concentration', () => {
+    // 0.3 µg/m³ (24-hour average) falls in Good range (0–0.5 → 0–50)
+    const result = calculateSubIndex('pb', 0.3, { averagingPeriod: '24-hour' });
     expect(result).not.toBeNull();
     expect(result!.category).toBe('Good');
     expect(result!.subIndex).toBeGreaterThanOrEqual(0);
@@ -229,23 +236,73 @@ describe('Lead (Pb) Pollutant — CPCB Breakpoints & Unmonitored Handling', () =
     expect(result!.subIndex).toBe(30);
   });
 
-  it('calculates Pb Moderate indicative score for mid-range concentration', () => {
-    // 1.5 µg/m³ falls in Moderate (1.01–2.0 → 101–200)
-    const result = calculateSubIndex('pb', 1.5);
+  it('calculates Pb Moderate indicative score for mid-range 24-hour concentration', () => {
+    // 1.5 µg/m³ (24-hour average) falls in Moderate (1.01–2.0 → 101–200)
+    const result = calculateSubIndex('pb', 1.5, { averagingPeriod: '24-hour' });
     expect(result).not.toBeNull();
     expect(result!.category).toBe('Moderate');
     expect(result!.subIndex).toBeGreaterThanOrEqual(101);
     expect(result!.subIndex).toBeLessThanOrEqual(200);
+    expect(result!.subIndex).toBe(150);
   });
 
-  it('caps Pb at 500 Severe for concentration above highest breakpoint', () => {
-    const result = calculateSubIndex('pb', 10.0);
+  it('caps Pb at 500 Severe for valid 24-hour concentration above highest breakpoint', () => {
+    const result = calculateSubIndex('pb', 10.0, { averagingPeriod: '24-hour' });
     expect(result).not.toBeNull();
     expect(result!.subIndex).toBe(500);
     expect(result!.category).toBe('Severe');
   });
 
-  it('buildUnavailableAirQualityData includes pb: null in subIndices and pollutants', () => {
+  it('rejects instantaneous or non-24-hour Pb measurements in calculateSubIndex', () => {
+    expect(calculateSubIndex('pb', 0.3, { averagingPeriod: 'Instantaneous/Hourly' })).toBeNull();
+    expect(calculateSubIndex('pb', 1.5, { averagingPeriod: '1-hour' })).toBeNull();
+    expect(calculateSubIndex('pb', 2.5, { averagingPeriod: '8-hour' })).toBeNull();
+  });
+
+  it('does not treat instantaneous Pb measurements as valid 24-hour AQI inputs in calculateCpcbAqi', () => {
+    // Feed without 24-hr averaging (e.g., instantaneous real-time station snapshot)
+    const unaveragedResult = calculateCpcbAqi(
+      { pm25: 75, pm10: 90, pb: 2.5 },
+      { isGroundStation: true, hasSufficientAveraging: false }
+    );
+    expect(unaveragedResult.subIndices.pb).toBeNull();
+    expect(unaveragedResult.officialAqi).toBeNull();
+    expect(unaveragedResult.indicativeIndex).toBe(149); // PM2.5, NOT 250 from instantaneous Pb
+    expect(unaveragedResult.prominentPollutant?.key).toBe('pm25');
+
+    // Feed where PM2.5 & PM10 are averaged, but Pb is explicitly marked Instantaneous/Hourly
+    const mixedAveragingResult = calculateCpcbAqi(
+      { pm25: 45, pm10: 80, pb: 2.5 },
+      {
+        isGroundStation: true,
+        hasSufficientAveraging: true,
+        averagingPeriods: { pb: 'Instantaneous/Hourly' },
+      }
+    );
+    expect(mixedAveragingResult.subIndices.pb).toBeNull();
+    expect(mixedAveragingResult.meetsOfficialCriteria).toBe(false); // Only 2 valid pollutants remain
+    expect(mixedAveragingResult.officialAqi).toBeNull();
+    expect(mixedAveragingResult.indicativeIndex).toBe(80);
+
+    // Valid 24-hour averaged Pb counts toward official CPCB NAQI alongside PM2.5 & PM10
+    const valid24hrResult = calculateCpcbAqi(
+      { pm25: 45, pm10: 80, pb: 1.5 },
+      {
+        isGroundStation: true,
+        hasSufficientAveraging: true,
+        averagingPeriods: { pb: '24-hour' },
+      }
+    );
+    expect(valid24hrResult.subIndices.pb).toBe(150);
+    expect(valid24hrResult.meetsOfficialCriteria).toBe(true);
+    expect(valid24hrResult.officialAqi).toBe(150);
+    expect(valid24hrResult.prominentPollutant?.key).toBe('pb');
+  });
+
+  it('keeps missing Pb unmonitored (null) in calculateCpcbAqi and buildUnavailableAirQualityData', () => {
+    const partial = calculateCpcbAqi({ pm25: 75, pm10: 90, no2: 25 });
+    expect(partial.subIndices.pb).toBeNull();
+
     const unavailable = buildUnavailableAirQualityData({
       state: 'provider-unavailable',
       locationName: 'Test Area',

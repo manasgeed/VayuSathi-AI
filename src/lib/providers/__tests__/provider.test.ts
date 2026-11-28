@@ -69,6 +69,10 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     expect(res1.data.pollutants.co?.concentration).toBe(0.85);
     expect(res1.data.pollutants.co?.unit).toBe('mg/m³');
 
+    // CAMS forecast does not report 24-hr Pb; Pb remains null (unmonitored)
+    expect(res1.data.pollutants.pb).toBeNull();
+    expect(res1.data.calculatedAqi.subIndices.pb).toBeNull();
+
     const firstObservationTime = res1.data.observationTime;
 
     // Second call with same coordinates (cache hit)
@@ -104,6 +108,7 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
           pm25: { v: 149 }, // ~55.0 ug/m3 under US-EPA scale, NOT 149 ug/m3
           pm10: { v: 86 },  // ~125.7 ug/m3 under US-EPA scale
           co: { v: 6.6 },   // US-EPA CO IAQI, omitted from fake mg/m3 CPCB conversion
+          pb: { v: 120 },   // Non-24hr WAQI entry must never compute a Pb AQI sub-index
           t: { v: 24.5 },
           h: { v: 45 },
         },
@@ -131,10 +136,16 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     // Inverted PM2.5 must be ~55 ug/m3 (not corrupted raw 149 ug/m3)
     expect(res1.data.pollutants.pm25?.concentration).toBeCloseTo(55, 0);
     expect(res1.data.pollutants.co).toBeNull();
+    expect(res1.data.pollutants.pb).toBeNull();
+    expect(res1.data.calculatedAqi.subIndices.pb).toBeNull();
     expect(res1.data.calculatedAqi.officialAqi).toBeNull();
     expect(res1.data.calculatedAqi.isOfficialRegulatory).toBe(false);
     expect(res1.data.calculatedAqi.indexTypeLabel).toBe(
       'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)'
+    );
+    expect(res1.data.calculatedAqi.criteriaExplanation).not.toMatch(/nowcast/i);
+    expect(res1.data.calculatedAqi.criteriaExplanation).toContain(
+      'US EPA-scale AQI and pollutant-specific indices'
     );
 
     // Second WAQI request MUST NOT be served from cache (strict WAQI terms compliance)

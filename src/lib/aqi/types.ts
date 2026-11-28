@@ -35,7 +35,7 @@ export interface PollutantReading {
   formula: string;
   concentration: number; // in standard unit: µg/m³ (or mg/m³ for CO)
   unit: 'µg/m³' | 'mg/m³';
-  averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly' | 'Annual';
+  averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly';
   averagingNote?: string;
   subIndex: number | null;
   category: CpcbCategory | null;
@@ -108,7 +108,7 @@ export interface AirQualityData {
   // Provider Reported Native AQI (if any)
   providerReportedAqi?: {
     value: number;
-    scaleName: string; // e.g. "European AQI (EAQI)", "US EPA AQI", "WAQI Instantaneous"
+    scaleName: string; // e.g. "European AQI (EAQI - Model Reported)", "US EPA-scale AQI reported by WAQI"
     note: string;
   };
 
