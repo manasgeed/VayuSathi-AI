@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { AirQualityData } from '@/lib/aqi/types';
@@ -17,6 +17,8 @@ import {
   Wind,
   Layers,
   MapPin,
+  HeartPulse,
+  Compass,
 } from 'lucide-react';
 
 interface AqiHeroCardProps {
@@ -78,14 +80,14 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
   const getFreshnessColor = (status: AirQualityData['freshnessStatus']) => {
     switch (status) {
       case 'fresh':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35';
       case 'delayed':
-        return 'bg-amber-100 text-amber-800 border-amber-300';
+        return 'bg-amber-500/15 text-amber-200 border-amber-400/35';
       case 'stale':
       case 'insufficient-measurements':
       case 'location-unavailable':
       case 'provider-unavailable':
-        return 'bg-red-100 text-red-800 border-red-300';
+        return 'bg-rose-500/20 text-rose-200 border-rose-400/40';
     }
   };
 
@@ -110,34 +112,67 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
     if (data.dataType === 'unavailable') {
       return {
         label: lang === 'hi' ? 'टेलीमेट्री अनुपलब्ध' : 'Telemetry Unavailable',
-        badgeClass: 'bg-red-50 text-red-900 border-red-300',
+        badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/35',
       };
     }
     if (data.dataType === 'ground-station-observation') {
       return {
         label: `In-Situ Ground Station (${data.provider})`,
-        badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+        badgeClass: 'bg-teal-400/15 text-[#14D4BD] border-[#14D4BD]/35',
       };
     }
     return {
       label: 'Model Atmospheric Composition Forecast (Copernicus CAMS Global ~45 km)',
-      badgeClass: 'bg-blue-50 text-blue-900 border-blue-300',
+      badgeClass: 'bg-sky-400/15 text-sky-200 border-sky-400/35',
     };
   };
 
   const dtBadge = getDataTypeBadge();
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      {/* Top Header: Location, Data Type, Freshness & Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
-        <div>
+    <section
+      aria-label="Current Air Quality Overview"
+      className="relative overflow-hidden rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-[#071B2B] via-[#0A2234] to-[#0D2838] text-white p-5 sm:p-7 shadow-atmo-hero"
+    >
+      {/* Subtle Atmospheric Radial Glows & Wind Contour Lines */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 -right-24 w-80 h-80 rounded-full bg-[#14D4BD]/15 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-32 -left-24 w-72 h-72 rounded-full bg-[#38BDF8]/10 blur-3xl"
+      />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 800 220"
+        fill="none"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-36 opacity-[0.11]"
+      >
+        <path
+          d="M0 165 C 160 120, 290 195, 450 140 C 600 88, 700 135, 800 95"
+          stroke="#14D4BD"
+          strokeWidth="1.5"
+        />
+        <path
+          d="M0 190 C 190 145, 340 215, 510 160 C 640 118, 730 155, 800 125"
+          stroke="#38BDF8"
+          strokeWidth="1.2"
+        />
+      </svg>
+
+      {/* Top Header: Location, Provenance, Freshness & Refresh */}
+      <div className="relative flex flex-col sm:flex-row sm:items-start justify-between pb-5 border-b border-white/10 gap-3.5">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900">{data.locationName}</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              {data.locationName}
+            </h1>
 
             {/* Data Type Origin Badge */}
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${dtBadge.badgeClass}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${dtBadge.badgeClass}`}
             >
               <Layers className="w-3 h-3 shrink-0" />
               {dtBadge.label}
@@ -145,7 +180,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
 
             {/* Freshness Badge */}
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${getFreshnessColor(
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getFreshnessColor(
                 data.freshnessStatus
               )}`}
               title={data.freshnessNote}
@@ -158,115 +193,133 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
               {getFreshnessLabel(data.freshnessStatus)}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-            <span>Target Identifier: <strong className="text-slate-700">{data.stationName}</strong></span>
+
+          <p className="text-xs text-slate-300 flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-[#14D4BD] shrink-0" />
+            <span className="truncate">
+              Target Identifier:{' '}
+              <strong className="text-white font-semibold">{data.stationName}</strong>
+            </span>
           </p>
         </div>
 
         <button
+          type="button"
           onClick={onRefresh}
           disabled={isLoading}
-          className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+          className="self-start shrink-0 flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 hover:border-[#14D4BD]/50 rounded-xl transition-all disabled:opacity-60"
           title="Fetch latest observation from external provider"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-[#14D4BD] ${isLoading ? 'animate-spin' : ''}`} />
           <span>{lang === 'hi' ? 'लाइव डेटा रिफ्रेश करें' : 'Refresh Live Feed'}</span>
         </button>
       </div>
 
-      {/* Main AQI Badge & Metrics */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        {/* Left Column: Big AQI Number & Category */}
-        <div className="lg:col-span-5 flex flex-col items-center sm:items-start">
-          <div className="text-xs uppercase font-bold text-slate-500 tracking-wider mb-1">
+      {/* Main AQI Readout & Atmospheric Telemetry */}
+      <div className="relative mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Primary AQI Metric & Compliance */}
+        <div className="lg:col-span-5 flex flex-col items-start">
+          <div className="text-[11px] uppercase font-bold text-[#14D4BD] tracking-[0.1em] mb-2">
             {isOfficial
               ? lang === 'hi'
                 ? 'आधिकारिक CPCB NAQI (नियामक)'
                 : 'Official CPCB NAQI (Regulatory)'
               : data.dataType === 'ground-station-observation'
               ? lang === 'hi'
-                ? 'सांकेतिक CPCB PM अनुमान (ग्राउंड स्टेशन)'
-                : 'Indicative CPCB PM Estimate (Ground Station)'
+                ? 'सांकेतिक CPCB ब्रेकपॉइंट PM अनुमान (ग्राउंड स्टेशन)'
+                : 'Indicative CPCB-breakpoint PM Estimate'
               : lang === 'hi'
               ? 'सांकेतिक CPCB अनुमान (मॉडल पूर्वानुमान)'
               : 'Indicative CPCB Breakpoint Estimate (Model)'}
           </div>
 
-          <div className="flex items-baseline gap-3">
+          <div className="w-full p-4 sm:p-5 rounded-2xl bg-white/[0.06] border border-white/15 flex items-center gap-4">
             <div
-              className="text-5xl sm:text-6xl font-black tracking-tight"
-              style={{ color: categoryMeta ? categoryMeta.color : '#475569' }}
-            >
-              {displayAqi ?? 'Unavailable'}
-            </div>
-            <div className="flex flex-col">
-              <span
-                className="text-sm font-extrabold uppercase px-2.5 py-1 rounded-md text-white shadow-xs"
-                style={{ backgroundColor: categoryMeta ? categoryMeta.color : '#475569' }}
-              >
-                {activeCategory && categoryMeta
-                  ? lang === 'hi'
-                    ? categoryMeta.labelHi
-                    : categoryMeta.label
-                  : lang === 'hi'
-                  ? 'अनुपलब्ध'
-                  : 'Unavailable'}
-              </span>
-              <span className="text-[11px] text-slate-500 mt-1">
-                {isUnavailable
-                  ? 'Verified environmental metrics unavailable'
-                  : isOfficial
-                  ? 'Statutory CPCB Scale (0 – 500)'
-                  : data.dataType === 'ground-station-observation'
-                  ? 'Non-Regulatory CPCB PM Estimate (US-EPA Source)'
-                  : 'Non-Regulatory Model Forecast Proxy'}
-              </span>
+              className="w-1.5 self-stretch rounded-full shrink-0"
+              style={{ backgroundColor: categoryMeta ? categoryMeta.color : '#64748B' }}
+            />
+            <div className="flex flex-wrap items-center gap-3.5 min-w-0">
+              <div className="text-5xl sm:text-6xl font-black tracking-tight tabular-nums text-white leading-none">
+                {displayAqi ?? 'Unavailable'}
+              </div>
+              <div className="flex flex-col items-start gap-1">
+                <span
+                  className="text-xs font-extrabold uppercase px-2.5 py-1 rounded-lg text-white shadow-sm tracking-wide"
+                  style={{ backgroundColor: categoryMeta ? categoryMeta.color : '#475569' }}
+                >
+                  {activeCategory && categoryMeta
+                    ? lang === 'hi'
+                      ? categoryMeta.labelHi
+                      : categoryMeta.label
+                    : lang === 'hi'
+                    ? 'अनुपलब्ध'
+                    : 'Unavailable'}
+                </span>
+                <span className="text-[11px] text-slate-300 font-medium">
+                  {isUnavailable
+                    ? 'Verified environmental metrics unavailable'
+                    : isOfficial
+                    ? 'Statutory CPCB Scale (0 – 500)'
+                    : data.dataType === 'ground-station-observation'
+                    ? 'Non-Regulatory CPCB PM Estimate (US-EPA Source)'
+                    : 'Non-Regulatory Model Forecast Proxy'}
+                </span>
+              </div>
             </div>
           </div>
 
           {/* Prominent Pollutant */}
           {cpcb.prominentPollutant && (
-            <div className="mt-3 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-full">
-              <span className="text-slate-500">{t.aqi.prominentPollutant}: </span>
-              <strong className="text-slate-800">{cpcb.prominentPollutant.name}</strong>
-              <span className="text-slate-500 text-[11px] ml-1">
+            <div className="mt-3 text-xs bg-white/[0.06] border border-white/10 rounded-xl px-3.5 py-2 w-full flex flex-wrap items-center justify-between gap-1">
+              <div>
+                <span className="text-slate-400">{t.aqi.prominentPollutant}: </span>
+                <strong className="text-white">{cpcb.prominentPollutant.name}</strong>
+              </div>
+              <span className="text-[#38BDF8] font-bold text-[11px] tabular-nums">
                 (Indicative Score: {cpcb.prominentPollutant.subIndex})
               </span>
             </div>
           )}
 
           {/* Compliance Status & Explanation */}
-          <div className="mt-2 text-[11px]">
+          <div className="mt-3 w-full text-[11px]">
             {isOfficial ? (
-              <span className="text-emerald-700 flex items-start gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                <span>{cpcb.criteriaExplanation}</span>
-              </span>
+              <div className="text-emerald-200 flex items-start gap-2 font-medium bg-emerald-500/15 p-3 rounded-xl border border-emerald-400/25">
+                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-[#10B981]" />
+                <span className="leading-relaxed">{cpcb.criteriaExplanation}</span>
+              </div>
             ) : (
-              <span className="text-amber-800 flex items-start gap-1 font-medium bg-amber-50 p-2 rounded-lg border border-amber-200">
-                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />
-                <span>{cpcb.criteriaExplanation}</span>
-              </span>
+              <div className="text-amber-100 flex items-start gap-2 font-medium bg-amber-500/15 p-3 rounded-xl border border-amber-400/30">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-300" />
+                <span className="leading-relaxed">{cpcb.criteriaExplanation}</span>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Health Guidance & Provenance */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Health Impact Statement */}
+        {/* Right Column: Health Guidance, Spatial Context & Provenance */}
+        <div className="lg:col-span-7 space-y-3.5">
+          {/* Health Impact Summary */}
           {categoryMeta ? (
-            <div
-              className={`p-4 rounded-xl border ${categoryMeta.borderColor} ${categoryMeta.bgColor}`}
-            >
-              <div className="text-xs font-bold text-slate-900 mb-1">Health Impact Summary</div>
-              <p className="text-xs leading-relaxed text-slate-800">
+            <div className="p-4 rounded-xl bg-white text-[#071B2B] shadow-sm border border-white/20">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#071B2B] flex items-center gap-1.5">
+                  <HeartPulse className="w-4 h-4" style={{ color: categoryMeta.color }} />
+                  Health Impact Summary
+                </span>
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: categoryMeta.color }}
+                />
+              </div>
+              <p className="text-xs leading-relaxed text-slate-700 font-medium">
                 {lang === 'hi' ? categoryMeta.healthStatementHi : categoryMeta.healthStatement}
               </p>
             </div>
           ) : (
-            <div className="p-4 rounded-xl border border-amber-300 bg-amber-50">
-              <div className="text-xs font-bold text-amber-950 mb-1">
+            <div className="p-4 rounded-xl border border-amber-300/60 bg-amber-50 text-amber-950">
+              <div className="text-xs font-bold text-amber-950 mb-1 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-700" />
                 Precautionary Health Notice (Telemetry Unavailable)
               </div>
               <p className="text-xs leading-relaxed text-amber-900">
@@ -278,20 +331,24 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
           )}
 
           {/* Spatial Limitation & Model Specs */}
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
-            <div className="flex items-start gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+          <div className="p-3 rounded-xl bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 space-y-1">
+            <div className="flex items-start gap-2">
+              <Compass className="w-3.5 h-3.5 text-[#38BDF8] mt-0.5 shrink-0" />
               <span>
-                <strong>Spatial Specification:</strong> {data.spatialResolution || '~45 km Grid'} • {data.dataType === 'ground-station-observation' ? 'In-situ Point Sensor' : 'Numerical Composition Forecast'}
+                <strong className="text-white">Spatial Specification:</strong>{' '}
+                {data.spatialResolution || '~45 km Grid'} •{' '}
+                {data.dataType === 'ground-station-observation'
+                  ? 'In-situ Point Sensor'
+                  : 'Numerical Composition Forecast'}
               </span>
             </div>
             {data.modelUpdateCycle && (
-              <div className="text-[10px] text-slate-500 ml-5">
+              <div className="text-[11px] text-slate-300 ml-5">
                 Update Cycle: {data.modelUpdateCycle}
               </div>
             )}
             {data.spatialLimitation && (
-              <div className="text-[11px] text-slate-500 ml-5">
+              <div className="text-[11px] text-slate-300/90 ml-5 leading-relaxed">
                 {data.spatialLimitation}
               </div>
             )}
@@ -299,66 +356,78 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
 
           {/* Provider Reported Native AQI (if available) */}
           {data.providerReportedAqi && (
-            <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900">
-              <span className="font-semibold">{data.providerReportedAqi.scaleName}:</span> {data.providerReportedAqi.value}
-              <p className="text-[10px] text-indigo-700 mt-0.5">{data.providerReportedAqi.note}</p>
+            <div className="p-3 rounded-xl bg-sky-500/15 border border-sky-400/30 text-[11px] text-sky-100">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-white">{data.providerReportedAqi.scaleName}:</span>
+                <span className="font-black text-sm text-[#38BDF8] tabular-nums">
+                  {data.providerReportedAqi.value}
+                </span>
+              </div>
+              <p className="text-[10px] text-sky-200/90 mt-1">{data.providerReportedAqi.note}</p>
             </div>
           )}
 
-          {/* Weather Parameters (if available) */}
+          {/* Weather Context Strip */}
           {data.weather && (
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-200 bg-white/[0.05] px-3.5 py-2.5 rounded-xl border border-white/10">
               {data.weather.temperatureC !== undefined && (
-                <div className="flex items-center gap-1">
-                  <Thermometer className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{data.weather.temperatureC}°C</span>
+                <div className="flex items-center gap-1.5">
+                  <Thermometer className="w-3.5 h-3.5 text-[#14D4BD]" />
+                  <span className="font-semibold tabular-nums">{data.weather.temperatureC}°C</span>
                 </div>
               )}
               {data.weather.relativeHumidityPct !== undefined && (
-                <div className="flex items-center gap-1">
-                  <Droplets className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{data.weather.relativeHumidityPct}% Humidity</span>
+                <div className="flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span className="font-semibold tabular-nums">
+                    {data.weather.relativeHumidityPct}% Humidity
+                  </span>
                 </div>
               )}
               {data.weather.windSpeedKmph !== undefined && (
-                <div className="flex items-center gap-1">
-                  <Wind className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{data.weather.windSpeedKmph} km/h Wind</span>
+                <div className="flex items-center gap-1.5">
+                  <Wind className="w-3.5 h-3.5 text-[#10B981]" />
+                  <span className="font-semibold tabular-nums">
+                    {data.weather.windSpeedKmph} km/h Wind
+                  </span>
                 </div>
               )}
               {data.weather.weatherCodeDescription && (
-                <span className="text-slate-500">• {data.weather.weatherCodeDescription}</span>
+                <span className="text-slate-300">• {data.weather.weatherCodeDescription}</span>
               )}
             </div>
           )}
 
           {/* Timestamps & Provider Attribution */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-500 pt-2 border-t border-slate-100">
-            <div className="flex items-start gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-300 pt-3 border-t border-white/10">
+            <div className="flex items-start gap-2">
+              <Clock className="w-3.5 h-3.5 text-[#14D4BD] mt-0.5 shrink-0" />
               <div>
                 <div>
                   {t.aqi.observedAt}:{' '}
-                  <strong className="text-slate-700">{formatIST(data.observationTime)}</strong>
+                  <strong className="text-white tabular-nums">
+                    {formatIST(data.observationTime)}
+                  </strong>
                 </div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-slate-400 tabular-nums">
                   {t.aqi.retrievedAt}: {formatIST(data.retrievalTime)}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-1.5">
-              <Database className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-              <div>
+            <div className="flex items-start gap-2">
+              <Database className="w-3.5 h-3.5 text-[#38BDF8] mt-0.5 shrink-0" />
+              <div className="min-w-0">
                 <div>
-                  Attribution: <strong className="text-slate-700">{data.attributionText || data.provider}</strong>
+                  Attribution:{' '}
+                  <strong className="text-white">{data.attributionText || data.provider}</strong>
                 </div>
                 {data.providerWebsite && (
                   <a
                     href={data.providerWebsite}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] text-emerald-600 hover:underline flex items-center gap-0.5"
+                    className="text-[11px] text-[#38BDF8] hover:text-[#14D4BD] hover:underline inline-flex items-center gap-1 mt-0.5"
                   >
                     Documentation <ExternalLink className="w-2.5 h-2.5" />
                   </a>
@@ -368,6 +437,6 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

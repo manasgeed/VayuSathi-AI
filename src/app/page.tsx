@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Header } from '@/components/layout/Header';
@@ -39,6 +39,9 @@ import {
   AlertOctagon,
   Loader2,
   RefreshCw,
+  Wind,
+  Radio,
+  ShieldCheck,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'actionPlan' | 'indoor' | 'commute' | 'community' | 'chat';
@@ -159,104 +162,171 @@ export default function HomeDashboard() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Header */}
-      <Header
-        currentLocation={location}
-        currentProfile={profile}
-        lang={lang}
-        onToggleLang={() => setLang(lang === 'en' ? 'hi' : 'en')}
-        onOpenLocationModal={() => setIsLocationModalOpen(true)}
-        onOpenProfileModal={() => setIsProfileModalOpen(true)}
-        t={t}
-      />
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[268px_minmax(0,1fr)] lg:grid-rows-[auto_1fr_auto] bg-[#F1F7F9] text-[#071B2B]">
+      {/* Dark Atmospheric Sidebar (Desktop) & Compact Scrollable Nav Rail (Mobile) */}
+      <aside className="col-start-1 row-start-2 sticky top-16 z-30 lg:sticky lg:top-0 lg:h-screen lg:col-start-1 lg:row-start-1 lg:row-span-3 bg-[#071B2B] text-white border-b lg:border-b-0 lg:border-r border-cyan-500/15 flex flex-col justify-between overflow-hidden">
+        {/* Subtle Top-Left Atmospheric Glow on Desktop */}
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none absolute -top-24 -left-24 w-64 h-64 rounded-full bg-[#14D4BD]/10 blur-3xl"
+        />
 
-      {/* Main Content Area */}
+        <div className="relative flex flex-col lg:h-full">
+          {/* Desktop Prominent Brand Header */}
+          <div className="hidden lg:flex flex-col px-5 pt-6 pb-5 border-b border-white/10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#10B981] to-[#14D4BD] flex items-center justify-center text-[#071B2B] shadow-atmo-glow shrink-0">
+                <Wind className="w-5 h-5 stroke-[2.25]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-base font-extrabold tracking-tight text-white truncate">
+                  {t.appName}
+                </div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#14D4BD]">
+                  Atmospheric AI
+                </div>
+              </div>
+            </div>
+            <p className="mt-2.5 text-[11px] text-slate-400 leading-snug">{t.tagline}</p>
+          </div>
+
+          {/* Single Shared Responsive Navigation Tablist */}
+          <nav
+            aria-label="Main navigation tabs"
+            className="px-2.5 py-2 lg:px-3.5 lg:py-5 lg:flex-1 lg:overflow-y-auto"
+          >
+            <div className="hidden lg:block px-2.5 mb-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              Intelligence Modules
+            </div>
+            <div
+              role="tablist"
+              aria-label="VayuSathi AI modules"
+              className="flex flex-row lg:flex-col items-center lg:items-stretch gap-1.5 overflow-x-auto lg:overflow-x-visible no-scrollbar"
+            >
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    id={`tab-${tab.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls="main-content"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`group relative flex items-center gap-2 lg:gap-3 px-3 py-2 lg:px-3.5 lg:py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 shrink-0 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#0D2838] to-[#12374A] text-white ring-1 ring-[#14D4BD]/40 shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    {/* Desktop active vertical bar accent */}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="hidden lg:block absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#14D4BD]"
+                      />
+                    )}
+                    <Icon
+                      className={`w-4 h-4 shrink-0 transition-colors ${
+                        isActive ? 'text-[#14D4BD]' : 'text-slate-400 group-hover:text-[#38BDF8]'
+                      }`}
+                    />
+                    <span className="lg:flex-1 lg:text-left truncate">{tab.label}</span>
+                    {tab.badge && (
+                      <span
+                        className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
+                          isActive
+                            ? 'bg-[#14D4BD]/20 text-[#14D4BD] border border-[#14D4BD]/30'
+                            : 'bg-white/10 text-slate-300'
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Desktop Telemetry & Household Status Footer Card */}
+          <div className="hidden lg:block p-4 m-3.5 rounded-xl bg-[#0D2838]/90 border border-white/10 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                <Radio className="w-3.5 h-3.5 text-[#14D4BD]" />
+                Active Node
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981]">
+                Live API
+              </span>
+            </div>
+            <div className="text-xs font-bold text-white truncate">{location.name}</div>
+            <div className="pt-2 border-t border-white/10 flex items-center gap-1.5 text-[10px] text-slate-400">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+              <span>Profile: {profile.name}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Top Application Header Bar */}
+      <div className="col-start-1 row-start-1 sticky top-0 z-40 lg:col-start-2 lg:row-start-1 min-w-0">
+        <Header
+          currentLocation={location}
+          currentProfile={profile}
+          lang={lang}
+          onToggleLang={() => setLang(lang === 'en' ? 'hi' : 'en')}
+          onOpenLocationModal={() => setIsLocationModalOpen(true)}
+          onOpenProfileModal={() => setIsProfileModalOpen(true)}
+          t={t}
+        />
+      </div>
+
+      {/* Main Content Workspace */}
       <main
         id="main-content"
         role="tabpanel"
         tabIndex={-1}
         aria-labelledby={`tab-${activeTab}`}
-        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 focus:outline-none"
+        className="col-start-1 row-start-3 lg:col-start-2 lg:row-start-2 flex-1 min-w-0 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6 focus:outline-none"
       >
-        {/* Quick Demo Persona Switcher (For Evaluators & Judges) */}
+        {/* Quick Demo Persona Switcher */}
         <PersonaSwitcher
           currentProfile={profile}
           onSelectPersona={handleSelectPersona}
           t={t}
         />
 
-        {/* Navigation Tabs Bar */}
-        <nav aria-label="Main navigation tabs" className="bg-white rounded-2xl border border-slate-200 p-1.5 sm:p-2 shadow-xs">
-          <div
-            role="tablist"
-            aria-label="VayuSathi AI modules"
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
-          >
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  id={`tab-${tab.key}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls="main-content"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                    isActive
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  {tab.badge && (
-                    <span
-                      className={`text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full ${
-                        isActive
-                          ? 'bg-emerald-800 text-emerald-100'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div >
-        </nav>
-
         {/* Global Loading / Error State Handling */}
         {isLoadingAq && !aqData && (
           <div
             role="status"
             aria-live="polite"
-            className="p-16 bg-white rounded-2xl border border-slate-200 text-center space-y-3"
+            className="p-12 sm:p-16 bg-gradient-to-br from-[#071B2B] to-[#0D2838] text-white rounded-2xl border border-cyan-500/20 text-center space-y-3 shadow-atmo-hero"
           >
-            <Loader2 className="w-8 h-8 animate-spin text-emerald-600 mx-auto" />
-            <div className="text-sm font-bold text-slate-800">
+            <Loader2 className="w-8 h-8 animate-spin text-[#14D4BD] mx-auto" />
+            <div className="text-sm font-bold text-white">
               Retrieving live atmospheric telemetry from {location.displayName}...
             </div>
-            <p className="text-xs text-slate-500">
-              Computing Indian CPCB NAQI sub-indices for PM2.5, PM10, NO₂, SO₂, CO, and O₃.
+            <p className="text-xs text-slate-300">
+              Evaluating Indian CPCB NAQI breakpoints across available particulate and gaseous feeds.
             </p>
           </div>
         )}
 
         {aqError && !aqData && (
-          <div className="p-8 bg-red-50 rounded-2xl border border-red-200 text-center space-y-3">
+          <div className="p-8 bg-red-50 rounded-2xl border border-red-200 text-center space-y-3 shadow-atmo-card">
             <AlertOctagon className="w-8 h-8 text-red-600 mx-auto" />
             <div className="text-sm font-bold text-red-950">
               Environmental Monitoring Feed Unavailable
             </div>
             <p className="text-xs text-red-700 max-w-md mx-auto">{aqError}</p>
             <button
+              type="button"
               onClick={() => fetchLiveAirQuality(location, true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Retry Live Connection
@@ -343,7 +413,9 @@ export default function HomeDashboard() {
       />
 
       {/* Footer */}
-      <Footer t={t} />
+      <div className="col-start-1 row-start-4 lg:col-start-2 lg:row-start-3 min-w-0">
+        <Footer t={t} />
+      </div>
     </div>
   );
 }
