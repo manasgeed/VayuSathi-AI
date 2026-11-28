@@ -14,7 +14,7 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 - *Is my bedroom air purifier adequately sized for my room dimensions?*
 - *Can indoor plants actually filter PM2.5, or is that a marketing myth?*
 
-**VayuSathi AI** bridges the gap between raw atmospheric monitoring and practical household action. It ingests genuine, live air quality data from public environmental networks, computes the official **Indian Central Pollution Control Board (CPCB) National Air Quality Index (NAQI)**, and delivers calibrated, explainable recommendations across five comprehensive pillars.
+**VayuSathi AI** bridges the gap between raw atmospheric monitoring and practical household action. It ingests genuine, live air quality data from public environmental networks, applies **Indian Central Pollution Control Board (CPCB)** breakpoints with strict separation between regulatory **NAQI** and non-regulatory **indicative estimates**, and delivers calibrated, explainable recommendations across five comprehensive pillars.
 
 ---
 
@@ -115,10 +115,10 @@ In Indian metropolitan hubs and the Indo-Gangetic Plain, winter air quality freq
 
 ## 🧪 Automated Testing Suite
 
-VayuSathi AI includes **87 automated tests across 11 test suites** covering math, geocoding, security, providers, UI rendering, accessibility, and API routes:
+VayuSathi AI includes **90 automated tests across 11 test suites** covering math, geocoding, security, providers, UI rendering, accessibility, and API routes:
 
 1. **CPCB Breakpoints, Availability & Math (`src/lib/aqi/__tests__/cpcb.test.ts` - 25 tests)**
-2. **Modular Data Providers & WAQI Zero-Caching Compliance (`src/lib/providers/__tests__/provider.test.ts` - 3 tests)**
+2. **Modular Data Providers & WAQI Zero-Caching Compliance (`src/lib/providers/__tests__/provider.test.ts` - 4 tests)**
 3. **PIN & City Geocoding Integrity (`src/lib/geocoding/__tests__/geocoding.test.ts` - 2 tests)**
 4. **API Rate Limiter & Prompt Guard (`src/lib/security/__tests__/rateLimit.test.ts` - 6 tests)**
 5. **Server API Routes & Validation Defense (`src/app/api/__tests__/api.test.ts` - 16 tests)**
@@ -127,12 +127,12 @@ VayuSathi AI includes **87 automated tests across 11 test suites** covering math
 8. **Sustainable Commute Calculations (`src/lib/calculators/__tests__/commute.test.ts` - 2 tests)**
 9. **Community Simulation & Bulletins (`src/lib/calculators/__tests__/community.test.ts` - 4 tests)**
 10. **Gemini GenAI & Offline Fallback (`src/lib/ai/__tests__/ai.test.ts` - 8 tests)**
-11. **JSDOM UI Rendering, Unavailability States & Accessibility (`src/components/__tests__/ui.test.tsx` - 12 tests)**
+11. **JSDOM UI Rendering, Unavailability States & Accessibility (`src/components/__tests__/ui.test.tsx` - 14 tests)**
 
 Run lint, tests, and production build:
 ```bash
 npm run lint   # oxlint --deny-warnings && tsc --noEmit
-npm test       # vitest run (all 87 tests)
+npm test       # vitest run (all 90 tests across 11 files)
 npm run build
 ```
 
@@ -186,11 +186,11 @@ npm start
 
 | Evaluation Criterion | Implementation in VayuSathi AI |
 | :--- | :--- |
-| **Code Quality** | Modular architecture, `oxlint --deny-warnings`, strict `tsc --noEmit`, Zod runtime validation, GitHub CI workflow (`.github/workflows/ci.yml`). See [CODE_QUALITY.md](./CODE_QUALITY.md). |
+| **Code Quality** | Modular architecture (`<=200` lines per non-test module, `0` `any`), `oxlint --deny-warnings` (React/TS plugins), strict `tsc --noEmit`, Zod runtime validation, ADRs (`docs/DECISIONS.md`), GitHub CI workflow (`.github/workflows/ci.yml`), and `.pre-commit-config.yaml`. See [CODE_QUALITY.md](./CODE_QUALITY.md) & [docs/CODE_QUALITY_REPORT.md](./docs/CODE_QUALITY_REPORT.md). |
 | **Security** | Zero browser keys, strict CSP (`connect-src 'self'`), server-side chat AQI fetch, prompt-injection defense, proxy-safe rate limits (`20/min` chat, `60/min` data), WAQI `no-store`. See [SECURITY.md](./SECURITY.md). |
-| **Efficiency** | Inline SVG sparklines (zero chart library bloat), `React.memo`, CAMS 10-min forecast cache. See [EFFICIENCY.md](./EFFICIENCY.md). |
-| **Testing** | 87 Vitest tests across 11 Node & JSDOM suites covering math, geocoding, rate-limits, prompt guard, WAQI compliance, UI unavailability states, accessibility, and API routes. See [TESTING.md](./TESTING.md). |
-| **Accessibility** | Skip-to-content link, `:focus-visible`, ARIA `tablist`/`tab`/`tabpanel`, `.sr-only` chart twins, EN/HI bilingual toggle. See [ACCESSIBILITY.md](./ACCESSIBILITY.md). |
+| **Efficiency** | Inline SVG sparklines (zero chart library bloat, `/` `67.4 kB`), custom hook + `React.memo` rendering boundaries, CAMS 10-min forecast cache, `50 km` WAQI station radius guard. See [EFFICIENCY.md](./EFFICIENCY.md). |
+| **Testing** | 90 Vitest tests across 11 Node & JSDOM suites covering math, geocoding, rate-limits, prompt guard, WAQI compliance, CADR slider validation, UI unavailability states, accessibility, and API routes. See [TESTING.md](./TESTING.md). |
+| **Accessibility** | Skip-to-content link, `:focus-visible`, ARIA `tablist`/`tab`/`tabpanel`, `role="alert"` field validation, `.sr-only` chart twins, EN/HI bilingual toggle, verified across `1440×900` down to `375×812`. See [ACCESSIBILITY.md](./ACCESSIBILITY.md). |
 | **Problem Statement Alignment** | Covers all Challenge 06 pillars: Live WAQI/CAMS + CPCB math, Daily Planner, CADR & IAQ Hacks, Clean Commute, Community Hub, and `@google/genai` Assistant. See [PROBLEM_ALIGNMENT.md](./PROBLEM_ALIGNMENT.md). |
 
 ---

@@ -116,7 +116,7 @@ export class ProviderCoordinator {
         isFromCache: false,
         providerUsed: provider.id,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       // If WAQI failed or returned an upstream error, fallback cleanly to Open-Meteo CAMS Global forecast
       if (targetProviderId !== 'open-meteo') {
         const fallback = this.providers.get('open-meteo')!;

@@ -43,7 +43,7 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
       },
     };
 
-    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation((url: any) => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation((url: RequestInfo | URL) => {
       const urlStr = url.toString();
       if (urlStr.includes('air-quality')) {
         return Promise.resolve(new Response(JSON.stringify(mockAqResponse), { status: 200 }));

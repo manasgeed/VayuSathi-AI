@@ -1,57 +1,24 @@
-# 🚀 VayuSathi AI — PromptWars Virtual 2026 Build-in-Public Post
+# VayuSathi AI — PromptWars Virtual 2026 Build-in-Public Story
 
-*Copy and paste the text below for your mandatory LinkedIn submission post.*
+An AQI number tells us what the air is like. People need help deciding what to do about it.
 
----
+When smog gets bad in Indian cities, most apps just show a red number and stop there. That does not answer what a family needs to know at 7 AM: can my kid go to football practice, should windows stay closed, or is our purifier strong enough for the bedroom?
 
-**Excited to unveil VayuSathi AI (वायुसाथी) — an intelligent, household-first environmental decision platform engineered for Indian families navigating severe winter smog! 🌬️🇮🇳**
+That pushed me to build **VayuSathi AI (Breathe Smarter. Live Better.)** for **PromptWars Virtual 2026 — Challenge 06: Urban Air Quality Assistant**.
 
-I built this project from scratch as part of **PromptWars Virtual 2026 | Challenge 06: Urban Air Quality Assistant**, organized by Hack2skill.
+Instead of just showing scores, the app turns local air data and household context into simple everyday guidance in English and Hindi:
+- **Daily routines and commute:** morning, afternoon, and evening actions alongside ARAI commute CO2 and inhalation comparisons.
+- **Indoor guidance:** an ANSI/AHAM AC-1 CADR room calculator with clean-down times, cautious window advice, and myth-busting (like why plants do not filter PM2.5).
+- **Clear reasoning:** tailored advice for kids, elderly asthma care, and commuters across Indian cities and PINs, while honestly marking missing gases or 24-hour Lead (Pb) as `Unmonitored`.
 
-### ❓ The Problem
-In North India and across major metros, winter air quality frequently surges past AQI 300 to 500+ (Severe). Yet most air quality apps function merely as digital thermometers—displaying alarming red numbers without practical, personalized household answers:
-- Should my 8-year-old child play football outdoors today?
-- When is it actually safe to open windows without flooding our home with toxic particulates?
-- What mask protocol should I use on my 16 km motorcycle commute?
-- Is my bedroom air purifier adequately sized for my room dimensions?
-- Do indoor plants actually filter PM2.5, or is that an urban myth?
+Under the Next.js, React, TypeScript, and Tailwind app, I kept clear walls between data, math, and AI. Gemini (`@google/genai`) never invents live readings. When you ask a question, `/api/chat` ignores browser numbers, fetches verified server telemetry first, checks inputs with Zod, and uses offline rules if the API fails. Ground feeds come uncached from WAQI (US EPA-scale indices), paired with Open-Meteo Copernicus CAMS (~45 km grid) forecasts. Our CPCB-breakpoint PM score stays labeled indicative and non-regulatory, never official CPCB NAQI.
 
-Two households in the same city with different routines, children, elderly seniors, or commute modes should NEVER receive the same generic advice.
+Every tool had a clear role: ChatGPT for early planning and prompt feedback, Google Antigravity for coding help and browser QA, Gemini API for contextual advice, Vitest and Oxlint for tests, and GitHub plus Vercel for CI and releases.
 
-### 💡 What VayuSathi AI Delivers
-1. **100% Genuine Environmental Data & CPCB NAQI Separation:**
-   - Ingests live telemetry from **WAQI ground station feeds** (`cache: 'no-store'`, US EPA-scale AQI & pollutant-specific indices + originating agency attribution) and **Copernicus CAMS Global atmospheric forecasts** (~45 km grid via Open-Meteo).
-   - Computes CPCB NAQI breakpoints across PM2.5, PM10, NO₂, SO₂, CO, O₃, NH₃, and 24-hr Pb following CPCB 2014 breakpoints.
-   - Strictly separates **Official CPCB NAQI** (only when statutory ≥3-pollutant, PM, and 16-hr criteria hold) from clearly labeled **Indicative CPCB Estimates** and **Provider Native AQI** — and keeps metrics explicitly unavailable (`null`, zero fake `0`/`50`/`Good` defaults) on sensor or provider outages.
-   - Separates observation/forecast valid timestamps from server retrieval timestamps and surfaces freshness states (`fresh`, `delayed`, `stale`, `insufficient-measurements`).
-2. **Personalized Diurnal Action Planner:**
-   - Tailors Morning, Afternoon, and Evening guidance using CAMS hourly PM2.5 forecast steps when available — or clearly labels single-snapshot recommendations as general diurnal guidance.
-   - Explains *Suggested Action*, *Physiological Justification*, *Environmental Trigger*, *Affected Household Members*, and *Environmental Limitations*.
-3. **Indoor Air Quality & CADR Room Calculator:**
-   - Implements the physics-based ANSI/AHAM AC-1 equation for room volume, required Clean Air Delivery Rate (CADR in m³/h & CFM), and modeled 80% PM2.5 drawdown time.
-   - Cautious smart window ventilation guidance grounded in live AQI/freshness (never opens windows on unavailable or stale readings).
-   - Evidence-based myth busting (explains why indoor houseplants do NOT filter PM2.5; distinguishes mosquito coil particulate mass emission from chemical carcinogenicity).
-4. **Clean Commute & Impact Optimizer:**
-   - Compares per-trip CO₂ emissions and modeled roadside exposure factors across cars, two-wheelers, carpools, CNG buses, and Metro using ARAI India passenger benchmarks.
-5. **Grounded Google Gemini GenAI Assistant:**
-   - Hardened `/api/chat` retrieves environmental telemetry server-side from validated coordinates (never trusts browser-submitted AQI numbers) with strict Zod schemas and prompt-injection defense.
-   - Uses official `@google/genai` SDK (`gemini-3.8-flash` primary with `gemini-3.5-flash-lite` resilience), separated nullable provenance fields, and a deterministic offline fallback engine when API keys or networks are unavailable.
-6. **Judge-Friendly Evaluator Suite:**
-   - 1-Click test personas (Scenario A: School Children in Delhi, Scenario B: Elderly & Asthma in Lucknow, Scenario C: Solo Commuter in Mumbai), full English/Hindi (हिन्दी) toggle, and an illustrative browser-local RWA community simulation worksheet.
+My prompts evolved as real bugs turned up—separating forecast models from sensors, blocking prompt injection, clamping CADR sliders, rejecting WAQI stations >50 km outside cities like Lucknow and Jaipur, and modularizing source files under 200 lines with strict zero-`any` TypeScript checks and `90/90` Vitest tests passing.
 
-### 🛠️ Built with Google Antigravity & AI Development Journey
-- **AI Tools Used:** Google Antigravity IDE powered by Google DeepMind Gemini models for architecture synthesis, test generation, and full-stack orchestration.
-- **What GenAI Generated:** Initial component scaffolds, internationalization dictionaries, and structured contextual query responses.
-- **What Was Manually Engineered & Hardened:**
-  - Exact mathematical CPCB breakpoint interpolation formulas, strict Official vs Indicative NAQI separation, and missing-data unavailability states.
-  - WAQI zero-caching compliance (`no-store`) alongside short-TTL CAMS Global forecast caching with immutable timestamps.
-  - Physics-based CADR exponential decay equations and ARAI transport comparison benchmarks.
-  - Hardened Next.js API security (strict schemas, payload bounds, proxy-safe rate limiting, zero secret exposure) and **87 automated tests across 11 Vitest suites** covering math, geocoding, security, providers, UI accessibility, and API routes.
+- **GitHub Repository:** https://github.com/manasgeed/VayuSathi-AI
+- **Live Application:** https://vayu-sathi-ai.vercel.app/
+- **Published LinkedIn Post:** https://www.linkedin.com/feed/update/urn:li:ugcPost:7532498892584611840
 
-Check out the live repository and demo below! 👇
-
-🔗 **GitHub Repository:** [Insert your public repo URL]
-🌐 **Live Application:** [Insert your Vercel deployment URL]
-🎥 **Demo Walkthrough Video:** [Insert your Google Drive or YouTube link]
-
-#PromptWars2026 #Hack2skill #GoogleAntigravity #GeminiAI #AirQuality #CPCB #CleanTech #NextJS #TypeScript #BuildInPublic
+#PromptWars2026 #Hack2skill #BuildInPublic #GenAI #GoogleAntigravity #GeminiAPI #AirQuality #NextJS #TypeScript

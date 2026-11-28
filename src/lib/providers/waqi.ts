@@ -2,76 +2,17 @@ import { IAirQualityProvider } from './types';
 import { AirQualityData, PollutantKey, PollutantReading } from '../aqi/types';
 import { calculateCpcbAqi, calculateSubIndex, evaluateFreshness } from '../aqi/cpcb';
 import { POLLUTANT_METADATA, CPCB_CATEGORIES } from '../aqi/constants';
+import {
+  MAX_WAQI_STATION_DISTANCE_KM,
+  calculateDistanceKm,
+  invertUsEpaPm10Iaqi,
+  invertUsEpaPm25Iaqi,
+  resolveWaqiAttribution,
+} from './waqiUtils';
 
 /**
- * Inverts a US EPA-scale pollutant-specific index (0-500) reported by WAQI `iaqi`
- * back into approximate concentration (µg/m³) for indicative CPCB breakpoint comparison.
- * Note: Generic WAQI feed payloads do not confirm a specific averaging formula for these indices,
- * so indices are described strictly as US EPA-scale AQI and pollutant-specific indices reported by WAQI.
- *
- * US EPA PM2.5 (2024 EPA Breakpoints, µg/m³):
- * 0-50: 0.0-9.0 | 51-100: 9.1-35.4 | 101-150: 35.5-55.4 | 151-200: 55.5-125.4
- * 201-300: 125.5-225.4 | 301-400: 225.5-325.4 | 401-500: 325.5-500.4
+ * Physical ground-station air quality provider via WAQI (never server-cached).
  */
-function invertUsEpaPm25Iaqi(iaqi: number): number | undefined {
-  if (typeof iaqi !== 'number' || isNaN(iaqi) || iaqi < 0) return undefined;
-  const clamped = Math.min(500, iaqi);
-  const ranges: Array<[number, number, number, number]> = [
-    [0, 50, 0.0, 9.0],
-    [51, 100, 9.1, 35.4],
-    [101, 150, 35.5, 55.4],
-    [151, 200, 55.5, 125.4],
-    [201, 300, 125.5, 225.4],
-    [301, 400, 225.5, 325.4],
-    [401, 500, 325.5, 500.4],
-  ];
-  for (const [iLow, iHigh, cLow, cHigh] of ranges) {
-    if (clamped <= iHigh) {
-      return Math.round((cLow + ((clamped - iLow) / (iHigh - iLow)) * (cHigh - cLow)) * 10) / 10;
-    }
-  }
-  return undefined;
-}
-
-/**
- * Inverts US EPA PM10 IAQI (0-500) back into approximate concentration (µg/m³).
- */
-function invertUsEpaPm10Iaqi(iaqi: number): number | undefined {
-  if (typeof iaqi !== 'number' || isNaN(iaqi) || iaqi < 0) return undefined;
-  const clamped = Math.min(500, iaqi);
-  const ranges: Array<[number, number, number, number]> = [
-    [0, 50, 0, 54],
-    [51, 100, 55, 154],
-    [101, 150, 155, 254],
-    [151, 200, 255, 354],
-    [201, 300, 355, 424],
-    [301, 400, 425, 504],
-    [401, 500, 505, 604],
-  ];
-  for (const [iLow, iHigh, cLow, cHigh] of ranges) {
-    if (clamped <= iHigh) {
-      return Math.round((cLow + ((clamped - iLow) / (iHigh - iLow)) * (cHigh - cLow)) * 10) / 10;
-    }
-  }
-  return undefined;
-}
-
-const MAX_WAQI_STATION_DISTANCE_KM = 50;
-
-/**
- * Computes great-circle distance (km) between two WGS-84 coordinates.
- */
-function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const earthRadiusKm = 6371;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return 2 * earthRadiusKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 export class WaqiProvider implements IAirQualityProvider {
   readonly id = 'waqi';
   readonly displayName = 'World Air Quality Index (WAQI) / Ground Monitoring Stations';
@@ -101,7 +42,6 @@ export class WaqiProvider implements IAirQualityProvider {
     const retrievalTime = new Date().toISOString();
 
     // STRICT WAQI COMPLIANCE: cache: 'no-store' disables Next.js Data Cache.
-    // WAQI Terms prohibit redistributing cached or archived API data.
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`WAQI HTTP error: ${response.status} ${response.statusText}`);
@@ -131,42 +71,19 @@ export class WaqiProvider implements IAirQualityProvider {
     }
 
     const iaqi = data.iaqi || {};
-
-    // Extract originating agency attributions & WAQI attribution as mandated by WAQI Terms
     const attributions: Array<{ url?: string; name?: string }> = Array.isArray(data.attributions)
       ? data.attributions
       : [];
-    const attributionNames = attributions.map((a) => (a.name || '').trim()).filter(Boolean);
-    const nonWaqiNames = attributionNames.filter((n) => !/World Air Quality Index/i.test(n));
-
-    const isCpcbOrigin = nonWaqiNames.some((n) => /CPCB|Central Pollution Control Board/i.test(n));
-    const isSpcbOrigin = nonWaqiNames.some((n) =>
-      /Pollution Control|DPCC|MPCB|UPPCB|KSPCB|TNPCB|WBPCB|RSPCB/i.test(n)
+    const { originatingAgency, attributionText, primaryAgencyUrl } = resolveWaqiAttribution(
+      attributions,
+      this.website
     );
 
-    const originatingAgency =
-      nonWaqiNames.length > 0
-        ? nonWaqiNames.join(' & ')
-        : isCpcbOrigin
-        ? 'Central Pollution Control Board (CPCB)'
-        : isSpcbOrigin
-        ? 'State Pollution Control Board'
-        : 'Local Environmental Monitoring Agency';
-
-    const attributionText = `${originatingAgency} via World Air Quality Index Project (waqi.info)`;
-
-    // WAQI `iaqi` values are US EPA-scale pollutant-specific indices (NOT raw µg/m³ or mg/m³ concentrations).
-    // Invert particulate IAQI back to estimated µg/m³ so CPCB breakpoints never double-convert an index.
     const estPm25 = typeof iaqi.pm25?.v === 'number' ? invertUsEpaPm25Iaqi(iaqi.pm25.v) : undefined;
     const estPm10 = typeof iaqi.pm10?.v === 'number' ? invertUsEpaPm10Iaqi(iaqi.pm10.v) : undefined;
 
-    // Because WAQI reports a US EPA-scale AQI and pollutant-specific indices rather than statutory 24-hr raw CPCB averages (>=16 hrs),
-    // `officialAqi` remains null and an Indicative CPCB Breakpoint Estimate is reported alongside native US EPA-scale AQI.
     const calculatedAqi = calculateCpcbAqi(
-      {
-        pm25: estPm25,
-        pm10: estPm10,
-      },
+      { pm25: estPm25, pm10: estPm10 },
       {
         isGroundStation: true,
         hasSufficientAveraging: false,
@@ -181,9 +98,7 @@ export class WaqiProvider implements IAirQualityProvider {
       concentration: number | undefined,
       sourceIaqi: number | undefined
     ): PollutantReading | null => {
-      if (concentration === undefined || isNaN(concentration) || concentration < 0) {
-        return null;
-      }
+      if (concentration === undefined || isNaN(concentration) || concentration < 0) return null;
       const sub = calculateSubIndex(key, concentration);
       const meta = POLLUTANT_METADATA[key];
       return {
@@ -203,8 +118,6 @@ export class WaqiProvider implements IAirQualityProvider {
     const pollutants: Record<PollutantKey, PollutantReading | null> = {
       pm25: buildInvertedReading('pm25', estPm25, iaqi.pm25?.v),
       pm10: buildInvertedReading('pm10', estPm10, iaqi.pm10?.v),
-      // Gaseous WAQI iaqi values are US-EPA pollutant-specific indices (ppm/ppb); omitted here to avoid mixed-scale unit errors.
-      // Pb is Unmonitored in WAQI feeds and must never be calculated from non-24-hour instantaneous indices.
       no2: null,
       so2: null,
       co: null,
@@ -219,15 +132,6 @@ export class WaqiProvider implements IAirQualityProvider {
       calculatedAqi.provisionalAqi !== null;
     const observationIso = data.time?.iso || new Date().toISOString();
     const freshness = evaluateFreshness(observationIso, retrievalTime);
-    const effectiveFreshnessStatus = hasParticulateMeasurements
-      ? freshness.status
-      : 'insufficient-measurements';
-    const effectiveFreshnessNote = hasParticulateMeasurements
-      ? freshness.note
-      : 'Station feed did not include usable PM2.5 or PM10 measurements for CPCB indicative calculation.';
-
-    const primaryAgencyUrl =
-      attributions.find((a) => a.url && !/waqi\.info/i.test(a.url))?.url || this.website;
 
     return {
       id: `waqi-ground-${data.idx || Date.now()}`,
@@ -246,24 +150,28 @@ export class WaqiProvider implements IAirQualityProvider {
         'Point measurement from physical in-situ continuous ambient air quality monitoring station (CAAQMS) relayed via WAQI (no server caching/archiving). Reflects local microclimate at intake height.',
       observationTime: observationIso,
       retrievalTime,
-      freshnessStatus: effectiveFreshnessStatus,
-      freshnessNote: effectiveFreshnessNote,
+      freshnessStatus: hasParticulateMeasurements ? freshness.status : 'insufficient-measurements',
+      freshnessNote: hasParticulateMeasurements
+        ? freshness.note
+        : 'Station feed did not include usable PM2.5 or PM10 measurements for CPCB indicative calculation.',
       calculatedAqi,
-      providerReportedAqi: typeof data.aqi === 'number'
-        ? {
-            value: data.aqi,
-            scaleName: 'US EPA-scale AQI reported by WAQI',
-            note: `Live reading reported directly by WAQI for ${data.city?.name || 'station'} on the US EPA 0–500 scale (not Indian CPCB NAQI).`,
-          }
-        : undefined,
+      providerReportedAqi:
+        typeof data.aqi === 'number'
+          ? {
+              value: data.aqi,
+              scaleName: 'US EPA-scale AQI reported by WAQI',
+              note: `Live reading reported directly by WAQI for ${data.city?.name || 'station'} on the US EPA 0–500 scale (not Indian CPCB NAQI).`,
+            }
+          : undefined,
       pollutants,
-      weather: iaqi.t?.v !== undefined || iaqi.h?.v !== undefined
-        ? {
-            temperatureC: typeof iaqi.t?.v === 'number' ? Math.round(iaqi.t.v * 10) / 10 : undefined,
-            relativeHumidityPct: typeof iaqi.h?.v === 'number' ? Math.round(iaqi.h.v) : undefined,
-            windSpeedKmph: typeof iaqi.w?.v === 'number' ? Math.round(iaqi.w.v * 3.6 * 10) / 10 : undefined,
-          }
-        : undefined,
+      weather:
+        iaqi.t?.v !== undefined || iaqi.h?.v !== undefined
+          ? {
+              temperatureC: typeof iaqi.t?.v === 'number' ? Math.round(iaqi.t.v * 10) / 10 : undefined,
+              relativeHumidityPct: typeof iaqi.h?.v === 'number' ? Math.round(iaqi.h.v) : undefined,
+              windSpeedKmph: typeof iaqi.w?.v === 'number' ? Math.round(iaqi.w.v * 3.6 * 10) / 10 : undefined,
+            }
+          : undefined,
     };
   }
 }
