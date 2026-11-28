@@ -331,5 +331,44 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(screen.getByText(/Pb \(24h, µg\/m³\)/i)).toBeInTheDocument();
     expect(screen.getByText(/annual limit of 0\.50 µg\/m³/i)).toBeInTheDocument();
   });
+
+  it('keeps IndoorAirHub CADR number inputs and sliders synchronized and shows inline validation on out-of-range values', () => {
+    const t = getTranslations('en');
+    render(<IndoorAirHub aqData={mockCamsData} lang="en" t={t} />);
+
+    const heightInput = screen.getByLabelText(/Ceiling Height \(ft\)/i) as HTMLInputElement;
+    const heightSlider = screen.getByRole('slider', { name: /Ceiling height slider/i }) as HTMLInputElement;
+    expect(heightInput.min).toBe('7');
+    expect(heightInput.max).toBe('20');
+    expect(heightSlider.min).toBe('7');
+    expect(heightSlider.max).toBe('20');
+
+    // Out-of-range typing (e.g. 520 ft) triggers inline alert and clamps slider & calculator to 20 ft (95.1 m³ for 14x12x20)
+    fireEvent.change(heightInput, { target: { value: '520' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Max is 20 ft \(clamped to 20\)/i);
+    expect(heightSlider.value).toBe('20');
+    expect(screen.getByText('95.1')).toBeInTheDocument();
+    expect(screen.queryByText('4417.4')).not.toBeInTheDocument();
+
+    // Blur snaps draft text cleanly to the clamped slider value (20)
+    fireEvent.blur(heightInput);
+    expect(heightInput.value).toBe('20');
+
+    // Slider change synchronizes back to number input
+    fireEvent.change(heightSlider, { target: { value: '12' } });
+    expect(heightInput.value).toBe('12');
+
+    // Purifier CADR input enforces bounds and synchronizes with slider
+    const cadrInput = screen.getByLabelText(/Test Existing \/ Prospective Air Purifier CADR:/i) as HTMLInputElement;
+    const cadrSlider = screen.getByRole('slider', { name: /Purifier CADR slider/i }) as HTMLInputElement;
+    expect(cadrInput.min).toBe('50');
+    expect(cadrInput.max).toBe('800');
+
+    fireEvent.change(cadrInput, { target: { value: '1200' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Max is 800 m³\/h \(clamped to 800\)/i);
+    expect(cadrSlider.value).toBe('800');
+    fireEvent.blur(cadrInput);
+    expect(cadrInput.value).toBe('800');
+  });
 });
 

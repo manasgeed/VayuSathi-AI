@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { calculateRoomCadr, RoomDimensions } from '@/lib/calculators/cadr';
+import {
+  calculateRoomCadr,
+  RoomDimensions,
+  CADR_INPUT_BOUNDS,
+} from '@/lib/calculators/cadr';
 import { AirQualityData } from '@/lib/aqi/types';
 import { extractSafeAqiMetric } from '@/lib/aqi/cpcb';
 import { Translations, Language } from '@/lib/i18n';
@@ -26,6 +30,17 @@ interface IndoorAirHubProps {
   t: Translations;
 }
 
+type BoundedNumericField = 'lengthFt' | 'widthFt' | 'heightFt' | 'purifierCadrCmh';
+
+interface DraftInputs {
+  lengthFt: string;
+  widthFt: string;
+  heightFt: string;
+  purifierCadrCmh: string;
+}
+
+type FieldErrors = Partial<Record<BoundedNumericField, string>>;
+
 export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang: _lang, t }) => {
   const [dimensions, setDimensions] = useState<RoomDimensions>({
     lengthFt: 14,
@@ -34,6 +49,87 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang: _lang,
     targetAch: 4,
     purifierCadrCmh: 280,
   });
+
+  const [draftInputs, setDraftInputs] = useState<DraftInputs>({
+    lengthFt: '14',
+    widthFt: '12',
+    heightFt: '10',
+    purifierCadrCmh: '280',
+  });
+
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const updateDimensionFromNumber = (field: BoundedNumericField, raw: string) => {
+    setDraftInputs((prev) => ({ ...prev, [field]: raw }));
+
+    const bounds = CADR_INPUT_BOUNDS[field];
+    const unitLabel = field === 'purifierCadrCmh' ? 'm³/h' : 'ft';
+    const trimmed = raw.trim();
+
+    if (trimmed === '') {
+      if (field === 'purifierCadrCmh') {
+        setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+        setDimensions((prev) => ({ ...prev, purifierCadrCmh: undefined }));
+      } else {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [field]: `Enter ${bounds.min}–${bounds.max} ${unitLabel}.`,
+        }));
+      }
+      return;
+    }
+
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [field]: `Enter a valid number (${bounds.min}–${bounds.max} ${unitLabel}).`,
+      }));
+      return;
+    }
+
+    if (parsed < bounds.min) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [field]: `Min is ${bounds.min} ${unitLabel} (clamped to ${bounds.min}).`,
+      }));
+      setDimensions((prev) => ({ ...prev, [field]: bounds.min }));
+      return;
+    }
+
+    if (parsed > bounds.max) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [field]: `Max is ${bounds.max} ${unitLabel} (clamped to ${bounds.max}).`,
+      }));
+      setDimensions((prev) => ({ ...prev, [field]: bounds.max }));
+      return;
+    }
+
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setDimensions((prev) => ({ ...prev, [field]: parsed }));
+  };
+
+  const commitDimensionOnBlur = (field: BoundedNumericField) => {
+    setDraftInputs((prev) => ({
+      ...prev,
+      [field]:
+        field === 'purifierCadrCmh'
+          ? dimensions.purifierCadrCmh !== undefined
+            ? String(dimensions.purifierCadrCmh)
+            : ''
+          : String(dimensions[field]),
+    }));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const updateDimensionFromSlider = (field: BoundedNumericField, value: number) => {
+    const bounds = CADR_INPUT_BOUNDS[field];
+    const clamped = Math.max(bounds.min, Math.min(bounds.max, value));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setDimensions((prev) => ({ ...prev, [field]: clamped }));
+    setDraftInputs((prev) => ({ ...prev, [field]: String(clamped) }));
+  };
 
   const cadrResult = calculateRoomCadr(dimensions);
   const safeMetric = extractSafeAqiMetric(aqData);
@@ -131,104 +227,147 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang: _lang,
 
         {/* Inputs + Synchronized Sliders */}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Length */}
           <div className="p-3.5 rounded-xl bg-[#F6FAFC] border border-[#E2ECF1] space-y-2">
-            <label
-              htmlFor="cadr-length-input"
-              className="block text-xs font-bold text-[#071B2B]"
-            >
-              {t.indoor.roomLength}
-            </label>
+            <div className="flex items-center justify-between gap-1">
+              <label htmlFor="cadr-length-input" className="block text-xs font-bold text-[#071B2B]">
+                {t.indoor.roomLength}
+              </label>
+              <span className="text-[10px] font-medium text-slate-400">
+                {CADR_INPUT_BOUNDS.lengthFt.min}–{CADR_INPUT_BOUNDS.lengthFt.max} ft
+              </span>
+            </div>
             <input
               id="cadr-length-input"
               type="number"
-              min="5"
-              max="50"
-              value={dimensions.lengthFt}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, lengthFt: parseFloat(e.target.value) || 0 })
-              }
-              className="atmo-input tabular-nums"
+              min={CADR_INPUT_BOUNDS.lengthFt.min}
+              max={CADR_INPUT_BOUNDS.lengthFt.max}
+              step="1"
+              value={draftInputs.lengthFt}
+              aria-invalid={Boolean(fieldErrors.lengthFt)}
+              aria-describedby={fieldErrors.lengthFt ? 'cadr-length-error' : undefined}
+              onChange={(e) => updateDimensionFromNumber('lengthFt', e.target.value)}
+              onBlur={() => commitDimensionOnBlur('lengthFt')}
+              className={`atmo-input tabular-nums ${
+                fieldErrors.lengthFt ? 'border-red-400 focus:border-red-500 focus:ring-red-200' : ''
+              }`}
             />
             <input
               type="range"
               aria-label="Room length slider"
-              min="5"
-              max="50"
-              value={Math.max(5, Math.min(50, dimensions.lengthFt))}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, lengthFt: parseFloat(e.target.value) || 5 })
-              }
+              min={CADR_INPUT_BOUNDS.lengthFt.min}
+              max={CADR_INPUT_BOUNDS.lengthFt.max}
+              step="1"
+              value={dimensions.lengthFt}
+              onChange={(e) => updateDimensionFromSlider('lengthFt', parseFloat(e.target.value))}
               className="w-full h-1.5 accent-[#10B981] cursor-pointer"
             />
+            {fieldErrors.lengthFt && (
+              <p
+                id="cadr-length-error"
+                role="alert"
+                className="text-[11px] font-semibold text-red-700 leading-tight"
+              >
+                {fieldErrors.lengthFt}
+              </p>
+            )}
           </div>
 
+          {/* Width */}
           <div className="p-3.5 rounded-xl bg-[#F6FAFC] border border-[#E2ECF1] space-y-2">
-            <label
-              htmlFor="cadr-width-input"
-              className="block text-xs font-bold text-[#071B2B]"
-            >
-              {t.indoor.roomWidth}
-            </label>
+            <div className="flex items-center justify-between gap-1">
+              <label htmlFor="cadr-width-input" className="block text-xs font-bold text-[#071B2B]">
+                {t.indoor.roomWidth}
+              </label>
+              <span className="text-[10px] font-medium text-slate-400">
+                {CADR_INPUT_BOUNDS.widthFt.min}–{CADR_INPUT_BOUNDS.widthFt.max} ft
+              </span>
+            </div>
             <input
               id="cadr-width-input"
               type="number"
-              min="5"
-              max="50"
-              value={dimensions.widthFt}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, widthFt: parseFloat(e.target.value) || 0 })
-              }
-              className="atmo-input tabular-nums"
+              min={CADR_INPUT_BOUNDS.widthFt.min}
+              max={CADR_INPUT_BOUNDS.widthFt.max}
+              step="1"
+              value={draftInputs.widthFt}
+              aria-invalid={Boolean(fieldErrors.widthFt)}
+              aria-describedby={fieldErrors.widthFt ? 'cadr-width-error' : undefined}
+              onChange={(e) => updateDimensionFromNumber('widthFt', e.target.value)}
+              onBlur={() => commitDimensionOnBlur('widthFt')}
+              className={`atmo-input tabular-nums ${
+                fieldErrors.widthFt ? 'border-red-400 focus:border-red-500 focus:ring-red-200' : ''
+              }`}
             />
             <input
               type="range"
               aria-label="Room width slider"
-              min="5"
-              max="50"
-              value={Math.max(5, Math.min(50, dimensions.widthFt))}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, widthFt: parseFloat(e.target.value) || 5 })
-              }
+              min={CADR_INPUT_BOUNDS.widthFt.min}
+              max={CADR_INPUT_BOUNDS.widthFt.max}
+              step="1"
+              value={dimensions.widthFt}
+              onChange={(e) => updateDimensionFromSlider('widthFt', parseFloat(e.target.value))}
               className="w-full h-1.5 accent-[#10B981] cursor-pointer"
             />
+            {fieldErrors.widthFt && (
+              <p
+                id="cadr-width-error"
+                role="alert"
+                className="text-[11px] font-semibold text-red-700 leading-tight"
+              >
+                {fieldErrors.widthFt}
+              </p>
+            )}
           </div>
 
+          {/* Height */}
           <div className="p-3.5 rounded-xl bg-[#F6FAFC] border border-[#E2ECF1] space-y-2">
-            <label
-              htmlFor="cadr-height-input"
-              className="block text-xs font-bold text-[#071B2B]"
-            >
-              {t.indoor.ceilingHeight}
-            </label>
+            <div className="flex items-center justify-between gap-1">
+              <label htmlFor="cadr-height-input" className="block text-xs font-bold text-[#071B2B]">
+                {t.indoor.ceilingHeight}
+              </label>
+              <span className="text-[10px] font-medium text-slate-400">
+                {CADR_INPUT_BOUNDS.heightFt.min}–{CADR_INPUT_BOUNDS.heightFt.max} ft
+              </span>
+            </div>
             <input
               id="cadr-height-input"
               type="number"
-              min="7"
-              max="20"
-              value={dimensions.heightFt}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, heightFt: parseFloat(e.target.value) || 0 })
-              }
-              className="atmo-input tabular-nums"
+              min={CADR_INPUT_BOUNDS.heightFt.min}
+              max={CADR_INPUT_BOUNDS.heightFt.max}
+              step="1"
+              value={draftInputs.heightFt}
+              aria-invalid={Boolean(fieldErrors.heightFt)}
+              aria-describedby={fieldErrors.heightFt ? 'cadr-height-error' : undefined}
+              onChange={(e) => updateDimensionFromNumber('heightFt', e.target.value)}
+              onBlur={() => commitDimensionOnBlur('heightFt')}
+              className={`atmo-input tabular-nums ${
+                fieldErrors.heightFt ? 'border-red-400 focus:border-red-500 focus:ring-red-200' : ''
+              }`}
             />
             <input
               type="range"
               aria-label="Ceiling height slider"
-              min="7"
-              max="20"
-              value={Math.max(7, Math.min(20, dimensions.heightFt))}
-              onChange={(e) =>
-                setDimensions({ ...dimensions, heightFt: parseFloat(e.target.value) || 7 })
-              }
+              min={CADR_INPUT_BOUNDS.heightFt.min}
+              max={CADR_INPUT_BOUNDS.heightFt.max}
+              step="1"
+              value={dimensions.heightFt}
+              onChange={(e) => updateDimensionFromSlider('heightFt', parseFloat(e.target.value))}
               className="w-full h-1.5 accent-[#10B981] cursor-pointer"
             />
+            {fieldErrors.heightFt && (
+              <p
+                id="cadr-height-error"
+                role="alert"
+                className="text-[11px] font-semibold text-red-700 leading-tight"
+              >
+                {fieldErrors.heightFt}
+              </p>
+            )}
           </div>
 
+          {/* Target ACH */}
           <div className="p-3.5 rounded-xl bg-[#F6FAFC] border border-[#E2ECF1] space-y-2">
-            <label
-              htmlFor="cadr-ach-select"
-              className="block text-xs font-bold text-[#071B2B]"
-            >
+            <label htmlFor="cadr-ach-select" className="block text-xs font-bold text-[#071B2B]">
               {t.indoor.targetAch}
             </label>
             <select
@@ -251,54 +390,70 @@ export const IndoorAirHub: React.FC<IndoorAirHubProps> = ({ aqData, lang: _lang,
         </div>
 
         {/* Purifier Capacity Test */}
-        <div className="mt-4 p-4 rounded-xl bg-[#071B2B]/[0.03] border border-[#DCE8EE] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#071B2B] text-[#14D4BD]">
-              <Fan className="w-4 h-4" />
+        <div className="mt-4 p-4 rounded-xl bg-[#071B2B]/[0.03] border border-[#DCE8EE] space-y-2 text-xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-[#071B2B] text-[#14D4BD]">
+                <Fan className="w-4 h-4" />
+              </div>
+              <div>
+                <label htmlFor="purifier-cadr-input" className="font-bold text-[#071B2B] block">
+                  Test Existing / Prospective Air Purifier CADR:
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  Compare purifier rating ({CADR_INPUT_BOUNDS.purifierCadrCmh.min}–
+                  {CADR_INPUT_BOUNDS.purifierCadrCmh.max} m³/h) against room requirement
+                </span>
+              </div>
             </div>
-            <div>
-              <label htmlFor="purifier-cadr-input" className="font-bold text-[#071B2B] block">
-                Test Existing / Prospective Air Purifier CADR:
-              </label>
-              <span className="text-[11px] text-slate-500">
-                Compare your purifier rating against calculated room requirement
-              </span>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="range"
-              aria-label="Purifier CADR slider"
-              min="50"
-              max="800"
-              step="10"
-              value={dimensions.purifierCadrCmh ?? 280}
-              onChange={(e) =>
-                setDimensions({
-                  ...dimensions,
-                  purifierCadrCmh: parseFloat(e.target.value),
-                })
-              }
-              className="w-32 sm:w-40 h-1.5 accent-[#14D4BD] cursor-pointer"
-            />
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               <input
-                id="purifier-cadr-input"
-                type="number"
-                placeholder="e.g. 280"
-                value={dimensions.purifierCadrCmh ?? ''}
+                type="range"
+                aria-label="Purifier CADR slider"
+                min={CADR_INPUT_BOUNDS.purifierCadrCmh.min}
+                max={CADR_INPUT_BOUNDS.purifierCadrCmh.max}
+                step="10"
+                value={dimensions.purifierCadrCmh ?? CADR_INPUT_BOUNDS.purifierCadrCmh.min}
                 onChange={(e) =>
-                  setDimensions({
-                    ...dimensions,
-                    purifierCadrCmh: e.target.value ? parseFloat(e.target.value) : undefined,
-                  })
+                  updateDimensionFromSlider('purifierCadrCmh', parseFloat(e.target.value))
                 }
-                className="w-24 text-xs font-bold border border-[#C8DBE4] rounded-xl px-3 py-2 bg-white tabular-nums focus:outline-none focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20"
+                className="w-32 sm:w-40 h-1.5 accent-[#14D4BD] cursor-pointer"
               />
-              <span className="text-slate-600 font-semibold">m³/h CADR</span>
+              <div className="flex items-center gap-2">
+                <input
+                  id="purifier-cadr-input"
+                  type="number"
+                  min={CADR_INPUT_BOUNDS.purifierCadrCmh.min}
+                  max={CADR_INPUT_BOUNDS.purifierCadrCmh.max}
+                  step="10"
+                  placeholder="e.g. 280"
+                  value={draftInputs.purifierCadrCmh}
+                  aria-invalid={Boolean(fieldErrors.purifierCadrCmh)}
+                  aria-describedby={
+                    fieldErrors.purifierCadrCmh ? 'purifier-cadr-error' : undefined
+                  }
+                  onChange={(e) => updateDimensionFromNumber('purifierCadrCmh', e.target.value)}
+                  onBlur={() => commitDimensionOnBlur('purifierCadrCmh')}
+                  className={`w-24 text-xs font-bold border rounded-xl px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 ${
+                    fieldErrors.purifierCadrCmh
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                      : 'border-[#C8DBE4] focus:border-[#10B981] focus:ring-[#10B981]/20'
+                  }`}
+                />
+                <span className="text-slate-600 font-semibold">m³/h CADR</span>
+              </div>
             </div>
           </div>
+          {fieldErrors.purifierCadrCmh && (
+            <p
+              id="purifier-cadr-error"
+              role="alert"
+              className="text-[11px] font-semibold text-red-700 md:text-right"
+            >
+              {fieldErrors.purifierCadrCmh}
+            </p>
+          )}
         </div>
 
         {/* Highlighted Calculated Results Grid */}

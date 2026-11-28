@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateRoomCadr } from '../cadr';
+import { calculateRoomCadr, CADR_INPUT_BOUNDS } from '../cadr';
 
 describe('CADR & Room Purifier Calculator', () => {
   it('correctly calculates volume and required CADR for typical Indian bedroom', () => {
@@ -52,5 +52,34 @@ describe('CADR & Room Purifier Calculator', () => {
     const tiny = calculateRoomCadr({ lengthFt: 0, widthFt: 0, heightFt: 2, targetAch: 1 });
     expect(tiny.floorAreaSqFt).toBeGreaterThan(0);
     expect(tiny.requiredCadrCmh).toBeGreaterThan(0);
+
+    // Clamps extreme oversized ceiling heights (e.g. 520 ft) to explicit upper bound (20 ft)
+    const extremeHeight = calculateRoomCadr({
+      lengthFt: 14,
+      widthFt: 12,
+      heightFt: 520,
+      targetAch: 4,
+      purifierCadrCmh: 9999,
+    });
+    const maxBounded = calculateRoomCadr({
+      lengthFt: 14,
+      widthFt: 12,
+      heightFt: CADR_INPUT_BOUNDS.heightFt.max,
+      targetAch: 4,
+      purifierCadrCmh: CADR_INPUT_BOUNDS.purifierCadrCmh.max,
+    });
+    expect(extremeHeight.volumeCuM).toBe(maxBounded.volumeCuM);
+    expect(extremeHeight.requiredCadrCmh).toBe(maxBounded.requiredCadrCmh);
+    expect(extremeHeight.achievedAch).toBe(maxBounded.achievedAch);
+
+    // Non-finite inputs fall back safely without NaN
+    const invalid = calculateRoomCadr({
+      lengthFt: Number.NaN,
+      widthFt: Number.POSITIVE_INFINITY,
+      heightFt: Number.NaN,
+      targetAch: 4,
+    });
+    expect(Number.isFinite(invalid.volumeCuM)).toBe(true);
+    expect(Number.isFinite(invalid.requiredCadrCmh)).toBe(true);
   });
 });
