@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { AirQualityData } from '@/lib/aqi/types';
@@ -144,17 +144,20 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[700px]">
-      {/* Top Header */}
-      <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-xs">
+    <section
+      aria-label="VayuSathi Environmental AI Assistant"
+      className="atmo-card overflow-hidden flex flex-col h-[640px] sm:h-[700px] max-h-[82vh]"
+    >
+      {/* Atmospheric Navy Top Header */}
+      <div className="p-4 sm:px-5 bg-gradient-to-r from-[#071B2B] to-[#0D2838] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/20">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#10B981] to-[#14D4BD] flex items-center justify-center text-[#071B2B] shadow-sm shrink-0">
             <Bot className="w-5 h-5" />
           </div>
-          <div>
-            <div className="text-sm font-bold flex items-center gap-2">
-              <span>{t.chat.title}</span>
-              <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold flex flex-wrap items-center gap-2">
+              <span className="truncate">{t.chat.title}</span>
+              <span className="text-[10px] font-bold bg-[#14D4BD]/15 text-[#14D4BD] border border-[#14D4BD]/30 px-2.5 py-0.5 rounded-full shrink-0">
                 {aqData.dataType === 'ground-station-observation'
                   ? 'Ground Telemetry'
                   : aqData.dataType === 'cams-global-forecast'
@@ -162,26 +165,28 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
                   : 'Telemetry Unavailable'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
-              {aqData.locationName} (Index: {currentAqi} - {currentCat}) • Household: {profile.name}
+            <p className="text-[11px] text-slate-300 truncate mt-0.5 tabular-nums">
+              {aqData.locationName} (Index: {currentAqi ?? 'Unavailable'}
+              {currentCat ? ` - ${currentCat}` : ''}) • Household: {profile.name}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Suggested Questions Pills */}
-      <div className="p-3 bg-slate-50 border-b border-slate-200">
-        <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-          <Sparkles className="w-3 h-3 text-emerald-600" />
+      {/* Suggested Question Chips */}
+      <div className="p-3 sm:px-5 bg-[#F6FAFC] border-b border-[#DCE8EE]">
+        <div className="text-[10px] font-extrabold text-[#0D2838] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <Sparkles className="w-3 h-3 text-[#10B981]" />
           Evaluator Quick-Test Prompts:
         </div>
         <div className="flex flex-wrap gap-1.5">
           {t.chat.suggestedQueries.map((q, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => handleSend(q)}
               disabled={isLoading}
-              className="text-[11px] text-left bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-900 border border-slate-200 hover:border-emerald-300 px-2.5 py-1 rounded-lg transition-colors truncate max-w-full"
+              className="text-[11px] text-left font-medium bg-white hover:bg-[#ECFDF5] text-[#071B2B] hover:text-[#047857] border border-[#C8DBE4] hover:border-[#10B981] px-3 py-1.5 rounded-xl transition-all max-w-full disabled:opacity-50"
             >
               {q}
             </button>
@@ -189,8 +194,8 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
         </div>
       </div>
 
-      {/* Chat Messages Log */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-slate-50/40">
+      {/* Chat Messages Canvas */}
+      <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#F1F7F9]/60">
         {messages.map((msg) => {
           const isUser = msg.sender === 'user';
           const s = msg.structuredData;
@@ -201,8 +206,10 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
               className={`flex gap-3 max-w-3xl ${isUser ? 'ml-auto flex-row-reverse' : ''}`}
             >
               <div
-                className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center text-white text-xs ${
-                  isUser ? 'bg-slate-800' : 'bg-emerald-600'
+                className={`w-8 h-8 rounded-xl shrink-0 flex items-center justify-center shadow-sm ${
+                  isUser
+                    ? 'bg-[#071B2B] text-[#38BDF8]'
+                    : 'bg-gradient-to-br from-[#059669] to-[#14D4BD] text-white'
                 }`}
               >
                 {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
@@ -211,26 +218,26 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
               <div
                 className={`p-4 rounded-2xl text-xs space-y-3 leading-relaxed ${
                   isUser
-                    ? 'bg-slate-900 text-white rounded-tr-xs'
-                    : 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs shadow-xs'
+                    ? 'bg-[#0D2838] text-white rounded-tr-sm shadow-sm border border-cyan-500/20'
+                    : 'bg-white border border-[#DCE8EE] text-[#071B2B] rounded-tl-sm shadow-atmo-card'
                 }`}
               >
-                <div className="font-medium whitespace-pre-wrap">{msg.content}</div>
+                <div className="font-medium whitespace-pre-wrap leading-relaxed">{msg.content}</div>
 
                 {/* Structured Cards for AI response */}
                 {s && (
-                  <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="space-y-3 pt-3 border-t border-[#E8F1F5]">
                     {/* Key Actions */}
                     {s.keyActions && s.keyActions.length > 0 && (
-                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
-                        <div className="font-bold text-emerald-950 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <div className="p-3.5 rounded-xl bg-[#ECFDF5]/70 border border-[#10B981]/25 space-y-1.5">
+                        <div className="font-bold text-[#065F46] flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
                           Recommended Action Protocol:
                         </div>
                         <ul className="space-y-1 text-slate-700">
                           {s.keyActions.map((action, i) => (
-                            <li key={i} className="flex items-start gap-1.5">
-                              <span className="text-emerald-600 font-bold">•</span>
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="text-[#10B981] font-bold">•</span>
                               <span>{action}</span>
                             </li>
                           ))}
@@ -239,35 +246,35 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
                     )}
 
                     {/* Scientific Reasoning & Limitations */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                      <div className="p-2.5 rounded-lg bg-blue-50/50 border border-blue-100">
-                        <div className="font-bold text-blue-900 mb-1 flex items-center gap-1">
-                          <Info className="w-3 h-3 text-blue-600" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                      <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80">
+                        <div className="font-bold text-[#0D2838] mb-1 flex items-center gap-1">
+                          <Info className="w-3.5 h-3.5 text-[#0284C7]" />
                           Scientific Mechanism:
                         </div>
-                        <p className="text-slate-600">{s.scientificReasoning}</p>
+                        <p className="text-slate-600 leading-relaxed">{s.scientificReasoning}</p>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-100">
-                        <div className="font-bold text-amber-900 mb-1 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3 text-amber-600" />
+                      <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                        <div className="font-bold text-amber-950 mb-1 flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                           Environmental Boundaries:
                         </div>
-                        <p className="text-slate-600">{s.limitations}</p>
+                        <p className="text-slate-600 leading-relaxed">{s.limitations}</p>
                       </div>
                     </div>
 
                     {/* Grounded Data Provenance Tag */}
-                    <div className="flex flex-wrap items-center justify-between text-[10px] text-slate-500 pt-2 border-t border-slate-100 gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Database className="w-3 h-3 text-slate-400 shrink-0" />
+                    <div className="flex flex-wrap items-center justify-between text-[10px] text-slate-500 pt-2.5 border-t border-[#E8F1F5] gap-2">
+                      <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+                        <Database className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5 sm:mt-0" />
                         <span>
                           {s.groundedDataUsed.dataType === 'ground-station-observation'
                             ? 'Server Ground Station:'
                             : s.groundedDataUsed.dataType === 'cams-global-forecast'
                             ? 'Server Forecast Grid:'
                             : 'Environmental Status:'}{' '}
-                          <strong>{s.groundedDataUsed.station}</strong>{' '}
+                          <strong className="text-[#071B2B]">{s.groundedDataUsed.station}</strong>{' '}
                           {s.groundedDataUsed.officialCpcbNaqi !== null
                             ? `(Official CPCB NAQI: ${s.groundedDataUsed.officialCpcbNaqi} — ${s.groundedDataUsed.officialCpcbCategory})`
                             : s.groundedDataUsed.indicativeCpcbEstimate !== null
@@ -278,10 +285,10 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
                         </span>
                       </div>
                       <div
-                        className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full border ${
+                        className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
                           s.mode === 'gemini-live'
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-amber-50 text-amber-900 border-amber-200'
                         }`}
                       >
                         <Cpu className="w-3 h-3" />
@@ -295,27 +302,35 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
                   </div>
                 )}
 
-                <div className="text-[10px] text-slate-400 text-right">{msg.timestamp}</div>
+                <div
+                  className={`text-[10px] text-right tabular-nums ${
+                    isUser ? 'text-slate-400' : 'text-slate-400'
+                  }`}
+                >
+                  {msg.timestamp}
+                </div>
               </div>
             </div>
           );
         })}
 
         {isLoading && (
-          <div className="flex items-center gap-2 text-xs text-slate-500 bg-white p-3 rounded-xl border border-slate-200 max-w-sm shadow-xs">
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            <span>Retrieving server-verified air telemetry and household context...</span>
+          <div className="flex items-center gap-2.5 text-xs text-[#071B2B] bg-white p-3.5 rounded-xl border border-[#DCE8EE] max-w-sm shadow-atmo-card">
+            <Loader2 className="w-4 h-4 animate-spin text-[#10B981] shrink-0" />
+            <span className="font-medium">
+              Retrieving server-verified air telemetry and household context...
+            </span>
           </div>
         )}
       </div>
 
-      {/* Input Bar */}
+      {/* Input Composer Bar */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           handleSend();
         }}
-        className="p-3 bg-white border-t border-slate-200 flex items-center gap-2"
+        className="p-3 sm:px-5 bg-white border-t border-[#DCE8EE] flex items-center gap-2.5"
       >
         <input
           type="text"
@@ -323,17 +338,21 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({
           onChange={(e) => setInputQuery(e.target.value)}
           placeholder={t.chat.placeholder}
           disabled={isLoading}
-          className="flex-1 text-xs border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="atmo-input flex-1 text-xs py-2.5"
         />
         <button
           type="submit"
           disabled={isLoading || !inputQuery.trim()}
-          className="px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-xl shrink-0 flex items-center gap-1.5 transition-colors shadow-xs"
+          className="atmo-btn-primary shrink-0 px-4 py-2.5"
         >
-          {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+          {isLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Send className="w-3.5 h-3.5" />
+          )}
           <span className="hidden sm:inline">{t.chat.send}</span>
         </button>
       </form>
-    </div>
+    </section>
   );
 };

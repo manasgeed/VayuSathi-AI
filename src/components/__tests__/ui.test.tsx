@@ -8,6 +8,7 @@ import { AqiHeroCard } from '../aqi/AqiHeroCard';
 import { CpcbScaleGuide } from '../aqi/CpcbScaleGuide';
 import { PollutantGrid } from '../aqi/PollutantGrid';
 import { IndoorAirHub } from '../indoor/IndoorAirHub';
+import { CommuteAssistant } from '../commute/CommuteAssistant';
 import { DailyActionPlan } from '../planner/DailyActionPlan';
 import { CommunityHub } from '../community/CommunityHub';
 import { PersonaSwitcher } from '../household/PersonaSwitcher';
@@ -325,11 +326,70 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(screen.getByText('Lead')).toBeInTheDocument();
     // 7 unmonitored cards in mockCamsData (all except PM2.5)
     expect(screen.getAllByText('Unmonitored')).toHaveLength(7);
+    expect(screen.getByText('Indicative CPCB-breakpoint PM Score')).toBeInTheDocument();
 
     // Expand breakpoint table to confirm Pb 24h averaging and NAAQS annual standard distinction
     fireEvent.click(screen.getByRole('button', { name: /Inspect CPCB Table/i }));
     expect(screen.getByText(/Pb \(24h, µg\/m³\)/i)).toBeInTheDocument();
     expect(screen.getByText(/annual limit of 0\.50 µg\/m³/i)).toBeInTheDocument();
+  });
+
+  it('keeps IndoorAirHub CADR number inputs and sliders synchronized and shows inline validation on out-of-range values', () => {
+    const t = getTranslations('en');
+    render(<IndoorAirHub aqData={mockCamsData} lang="en" t={t} />);
+
+    const heightInput = screen.getByLabelText(/Ceiling Height \(ft\)/i) as HTMLInputElement;
+    const heightSlider = screen.getByRole('slider', { name: /Ceiling height slider/i }) as HTMLInputElement;
+    expect(heightInput.min).toBe('7');
+    expect(heightInput.max).toBe('20');
+    expect(heightSlider.min).toBe('7');
+    expect(heightSlider.max).toBe('20');
+
+    // Out-of-range typing (e.g. 520 ft) triggers inline alert and clamps slider & calculator to 20 ft (95.1 m³ for 14x12x20)
+    fireEvent.change(heightInput, { target: { value: '520' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Max is 20 ft \(clamped to 20\)/i);
+    expect(heightSlider.value).toBe('20');
+    expect(screen.getByText('95.1')).toBeInTheDocument();
+    expect(screen.queryByText('4417.4')).not.toBeInTheDocument();
+
+    // Blur snaps draft text cleanly to the clamped slider value (20)
+    fireEvent.blur(heightInput);
+    expect(heightInput.value).toBe('20');
+
+    // Slider change synchronizes back to number input
+    fireEvent.change(heightSlider, { target: { value: '12' } });
+    expect(heightInput.value).toBe('12');
+
+    // Purifier CADR input enforces bounds and synchronizes with slider
+    const cadrInput = screen.getByLabelText(/Test Existing \/ Prospective Air Purifier CADR:/i) as HTMLInputElement;
+    const cadrSlider = screen.getByRole('slider', { name: /Purifier CADR slider/i }) as HTMLInputElement;
+    expect(cadrInput.min).toBe('50');
+    expect(cadrInput.max).toBe('800');
+
+    fireEvent.change(cadrInput, { target: { value: '1200' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Max is 800 m³\/h \(clamped to 800\)/i);
+    expect(cadrSlider.value).toBe('800');
+    fireEvent.blur(cadrInput);
+    expect(cadrInput.value).toBe('800');
+
+    // Purifier CADR slider change synchronizes immediately back to numeric input
+    fireEvent.change(cadrSlider, { target: { value: '350' } });
+    expect(cadrInput.value).toBe('350');
+  });
+
+  it('keeps CommuteAssistant exposure copy accurate when alternative mode has higher inhalation than current mode', () => {
+    const t = getTranslations('en');
+    render(<CommuteAssistant currentProfile={JUDGE_PERSONAS.scenarioB} lang="en" t={t} />);
+
+    // Scenario B starts on Metro (0.2x) and defaults to WFH (0 kg CO2/mo)
+    const altSelect = screen.getByLabelText(/Eco-Friendly Alternative/i) as HTMLSelectElement;
+    expect(altSelect.value).toBe('wfh');
+
+    // Switching alternative comparison to open-window Bus (2.2x) must never say "drops to 2.2x"
+    fireEvent.change(altSelect, { target: { value: 'bus' } });
+    expect(screen.queryByText(/drops to 2\.2x/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Higher Inhalation/i)).toBeInTheDocument();
+    expect(screen.getByText(/exceeds Electric Metro \/ Rapid Rail \(0\.2x\)/i)).toBeInTheDocument();
   });
 });
 

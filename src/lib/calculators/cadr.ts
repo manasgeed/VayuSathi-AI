@@ -1,3 +1,11 @@
+export const CADR_INPUT_BOUNDS = {
+  lengthFt: { min: 5, max: 50, fallback: 14 },
+  widthFt: { min: 5, max: 50, fallback: 12 },
+  heightFt: { min: 7, max: 20, fallback: 10 },
+  targetAch: { min: 1, max: 12, fallback: 4 },
+  purifierCadrCmh: { min: 50, max: 800, fallback: 280 },
+} as const;
+
 export interface RoomDimensions {
   lengthFt: number;
   widthFt: number;
@@ -21,14 +29,26 @@ export interface CadrCalculationResult {
   assumptions: string[];
 }
 
+function clampFinite(value: number, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(min, Math.min(max, value));
+}
+
 export function calculateRoomCadr(input: RoomDimensions): CadrCalculationResult {
   const { lengthFt, widthFt, heightFt, targetAch, purifierCadrCmh } = input;
 
-  // Validate inputs
-  const l = Math.max(1, lengthFt);
-  const w = Math.max(1, widthFt);
-  const h = Math.max(5, heightFt);
-  const ach = Math.max(1, Math.min(12, targetAch));
+  // Validate and clamp dimensions cleanly so extreme/NaN inputs never yield absurd CADR results
+  const l = clampFinite(lengthFt, 1, CADR_INPUT_BOUNDS.lengthFt.max, CADR_INPUT_BOUNDS.lengthFt.fallback);
+  const w = clampFinite(widthFt, 1, CADR_INPUT_BOUNDS.widthFt.max, CADR_INPUT_BOUNDS.widthFt.fallback);
+  const h = clampFinite(heightFt, 5, CADR_INPUT_BOUNDS.heightFt.max, CADR_INPUT_BOUNDS.heightFt.fallback);
+  const ach = clampFinite(
+    targetAch,
+    CADR_INPUT_BOUNDS.targetAch.min,
+    CADR_INPUT_BOUNDS.targetAch.max,
+    CADR_INPUT_BOUNDS.targetAch.fallback
+  );
 
   const floorAreaSqFt = Math.round(l * w);
   const floorAreaSqM = Math.round(floorAreaSqFt * 0.092903 * 10) / 10;
@@ -44,9 +64,10 @@ export function calculateRoomCadr(input: RoomDimensions): CadrCalculationResult 
   let isPurifierAdequate: boolean | undefined;
   let effectiveAch = ach;
 
-  if (purifierCadrCmh && purifierCadrCmh > 0) {
-    achievedAch = Math.round((purifierCadrCmh / volumeCuM) * 10) / 10;
-    isPurifierAdequate = purifierCadrCmh >= requiredCadrCmh;
+  if (typeof purifierCadrCmh === 'number' && Number.isFinite(purifierCadrCmh) && purifierCadrCmh > 0) {
+    const boundedPurifierCadr = Math.min(CADR_INPUT_BOUNDS.purifierCadrCmh.max, purifierCadrCmh);
+    achievedAch = Math.round((boundedPurifierCadr / volumeCuM) * 10) / 10;
+    isPurifierAdequate = boundedPurifierCadr >= requiredCadrCmh;
     effectiveAch = achievedAch;
   }
 
