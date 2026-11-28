@@ -11,7 +11,7 @@ import {
 } from './constants';
 
 /**
- * Calculates the CPCB Sub-Index for an individual pollutant concentration.
+ * Calculates the CPCB Indicative Breakpoint Score for an individual pollutant concentration.
  * Formula: I = I_low + ((I_high - I_low) / (B_high - B_low)) * (C - B_low)
  * 
  * Rounding: CPCB NAQI methodology rounds sub-indices to the nearest integer.
@@ -103,6 +103,7 @@ export function calculateCpcbAqi(
     co: null,
     o3: null,
     nh3: null,
+    pb: null,
   };
 
   let maxSubIndex = -1;
@@ -368,6 +369,7 @@ export function buildUnavailableAirQualityData(params: {
         co: null,
         o3: null,
         nh3: null,
+        pb: null,
       },
       meetsOfficialCriteria: false,
       criteriaExplanation: params.reason,
@@ -381,6 +383,7 @@ export function buildUnavailableAirQualityData(params: {
       co: null,
       o3: null,
       nh3: null,
+      pb: null,
     },
   };
 }

@@ -12,7 +12,7 @@ interface PollutantGridProps {
 }
 
 export const PollutantGrid: React.FC<PollutantGridProps> = ({ data, lang, t }) => {
-  const pollutantKeys: PollutantKey[] = ['pm25', 'pm10', 'no2', 'so2', 'co', 'o3', 'nh3'];
+  const pollutantKeys: PollutantKey[] = ['pm25', 'pm10', 'no2', 'so2', 'co', 'o3', 'nh3', 'pb'];
 
   return (
     <div className="mt-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -20,11 +20,11 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({ data, lang, t }) =
         <div>
           <h2 className="text-base font-bold text-slate-900">{t.aqi.subIndices}</h2>
           <p className="text-xs text-slate-500">
-            Individual pollutant measurements normalized to Indian CPCB breakpoints.
+            Individual pollutant concentrations normalized to CPCB AQI breakpoints. These are indicative PM-only estimates — not official CPCB NAQI.
           </p>
         </div>
         <span className="text-xs text-slate-400 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-100 hidden sm:inline">
-          Overall AQI = Max(Sub-Indices)
+          Overall Indicative Score = Max(PM Breakpoint Scores)
         </span>
       </div>
 
@@ -95,7 +95,7 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({ data, lang, t }) =
 
                 {/* Sub-Index */}
                 <div className="flex items-baseline justify-between mt-1">
-                  <span className="text-xs text-slate-500">CPCB Sub-Index</span>
+                  <span className="text-xs text-slate-500">Indicative PM Score</span>
                   <span
                     className="text-sm font-extrabold"
                     style={{ color: category?.color || '#334155' }}

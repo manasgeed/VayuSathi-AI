@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+﻿import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GET as aqiGet } from '../aqi/route';
 import { GET as geocodeGet } from '../geocode/route';
 import { POST as chatPost } from '../chat/route';
@@ -109,7 +109,7 @@ describe('Server API Routes & Validation Defense', () => {
         isOfficialRegulatory: false,
         indexTypeLabel: 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)',
         prominentPollutant: { key: 'pm25', name: 'Fine Particulate Matter (PM2.5)', subIndex: 235 },
-        subIndices: { pm25: 235, pm10: 170, no2: 45, so2: null, co: null, o3: null, nh3: null },
+        subIndices: { pm25: 235, pm10: 170, no2: 45, so2: null, co: null, o3: null, nh3: null, pb: null },
         meetsOfficialCriteria: false,
         criteriaExplanation: 'Non-regulatory CAMS Global model forecast.',
         calculatedAt: '2026-11-27T12:01:00Z',
@@ -132,6 +132,7 @@ describe('Server API Routes & Validation Defense', () => {
         co: null,
         o3: null,
         nh3: null,
+        pb: null,
       },
     };
 
@@ -331,3 +332,4 @@ describe('Server API Routes & Validation Defense', () => {
     });
   });
 });
+

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import { generateDailyActionPlan } from '../generator';
 import { JUDGE_PERSONAS } from '../../store/household';
 import { AirQualityData } from '../../aqi/types';
@@ -32,7 +32,7 @@ describe('Personalized Household Daily Action Planner', () => {
       isOfficialRegulatory: true,
       indexTypeLabel: 'Official CPCB NAQI (Regulatory)',
       prominentPollutant: { key: 'pm25', name: 'PM2.5', subIndex: 312 },
-      subIndices: { pm25: 312, pm10: 210, no2: 65, so2: 25, co: null, o3: null, nh3: null },
+      subIndices: { pm25: 312, pm10: 210, no2: 65, so2: 25, co: null, o3: null, nh3: null, pb: null },
       meetsOfficialCriteria: true,
       criteriaExplanation: 'Compliant with CPCB NAQI standard (4 monitored pollutants including PM2.5 & PM10).',
       calculatedAt: '2026-11-24T12:05:00Z',
@@ -85,6 +85,7 @@ describe('Personalized Household Daily Action Planner', () => {
       co: null,
       o3: null,
       nh3: null,
+      pb: null,
     },
   };
 
@@ -176,3 +177,4 @@ describe('Personalized Household Daily Action Planner', () => {
     expect(plan.items.morning.some((i) => i.id === 'm-vent-closed')).toBe(true);
   });
 });
+

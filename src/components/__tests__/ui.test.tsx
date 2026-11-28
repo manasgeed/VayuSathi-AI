@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
@@ -47,7 +47,7 @@ const mockCamsData: AirQualityData = {
     isOfficialRegulatory: false,
     indexTypeLabel: 'Indicative CPCB Breakpoint Estimate (Non-Regulatory Model Forecast)',
     prominentPollutant: { key: 'pm25', name: 'Fine Particulate Matter (PM2.5)', subIndex: 185 },
-    subIndices: { pm25: 185, pm10: 140, no2: 45, so2: 20, co: 35, o3: 40, nh3: null },
+    subIndices: { pm25: 185, pm10: 140, no2: 45, so2: 20, co: 35, o3: 40, nh3: null, pb: null },
     meetsOfficialCriteria: false,
     criteriaExplanation: 'Copernicus CAMS Global non-regulatory model forecast.',
     calculatedAt: '2026-11-27T12:05:00Z',
@@ -70,6 +70,7 @@ const mockCamsData: AirQualityData = {
     co: null,
     o3: null,
     nh3: null,
+    pb: null,
   },
   hourlyForecast: {
     source: 'Copernicus CAMS Global (via Open-Meteo)',
@@ -302,3 +303,4 @@ describe('Interactive Household, Planner, and Community Workflows (JSDOM)', () =
     expect(screen.getByText(/Simulation Disclosure:/i)).toBeInTheDocument();
   });
 });
+

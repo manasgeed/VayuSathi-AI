@@ -6,7 +6,7 @@ export type CpcbCategory =
   | 'Very Poor'
   | 'Severe';
 
-export type PollutantKey = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3';
+export type PollutantKey = 'pm25' | 'pm10' | 'no2' | 'so2' | 'co' | 'o3' | 'nh3' | 'pb';
 
 export type EnvironmentalDataType =
   | 'ground-station-observation' // Verified physical ground station (e.g. CPCB / SPCB)
@@ -35,7 +35,7 @@ export interface PollutantReading {
   formula: string;
   concentration: number; // in standard unit: µg/m³ (or mg/m³ for CO)
   unit: 'µg/m³' | 'mg/m³';
-  averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly';
+  averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly' | 'Annual';
   averagingNote?: string;
   subIndex: number | null;
   category: CpcbCategory | null;

@@ -53,6 +53,10 @@ export const CpcbScaleGuide: React.FC<CpcbScaleGuideProps> = ({
           <p className="text-xs text-slate-500">
             Official Indian Central Pollution Control Board (CPCB) National Air Quality Index scale.
           </p>
+          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1.5">
+            ⚠️ The displayed indicative PM estimate is <strong>non-regulatory</strong> — computed from PM2.5/PM10 alone.
+            Official CPCB NAQI requires ≥3 qualifying pollutants (including PM2.5 or PM10) with prescribed averaging periods and ≥16 hours of continuous data.
+          </p>
         </div>
         <button
           onClick={() => setShowTable(!showTable)}

@@ -175,6 +175,7 @@ export class WaqiProvider implements IAirQualityProvider {
       co: null,
       o3: null,
       nh3: null,
+      pb: null,
     };
 
     const hasParticulateMeasurements =
@@ -216,7 +217,7 @@ export class WaqiProvider implements IAirQualityProvider {
       providerReportedAqi: typeof data.aqi === 'number'
         ? {
             value: data.aqi,
-            scaleName: 'US EPA AQI (WAQI NowCast Instantaneous)',
+            scaleName: 'US EPA-scale AQI reported by WAQI',
             note: `Live reading reported directly by WAQI for ${data.city?.name || 'station'} on the US EPA 0–500 scale (not Indian CPCB NAQI).`,
           }
         : undefined,

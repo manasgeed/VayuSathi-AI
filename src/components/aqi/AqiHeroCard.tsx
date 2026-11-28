@@ -231,7 +231,7 @@ export const AqiHeroCard: React.FC<AqiHeroCardProps> = ({
               <span className="text-slate-500">{t.aqi.prominentPollutant}: </span>
               <strong className="text-slate-800">{cpcb.prominentPollutant.name}</strong>
               <span className="text-slate-500 text-[11px] ml-1">
-                (Sub-index: {cpcb.prominentPollutant.subIndex})
+                (Indicative Score: {cpcb.prominentPollutant.subIndex})
               </span>
             </div>
           )}

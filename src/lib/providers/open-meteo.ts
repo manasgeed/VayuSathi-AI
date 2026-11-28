@@ -162,6 +162,7 @@ export class OpenMeteoProvider implements IAirQualityProvider {
       co: buildReading('co', rawCoMg !== undefined ? Math.round(rawCoMg * 100) / 100 : undefined, 'mg/m³'),
       o3: buildReading('o3', rawO3, 'µg/m³'),
       nh3: null,
+      pb: null,
     };
 
     const hasMeasurements =

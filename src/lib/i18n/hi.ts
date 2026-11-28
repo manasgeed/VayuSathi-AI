@@ -1,4 +1,4 @@
-import { Translations } from './types';
+﻿import { Translations } from './types';
 
 export const hi: Translations = {
   appName: 'वायुसाथी AI',
@@ -25,14 +25,14 @@ export const hi: Translations = {
   aqi: {
     cpcbAqi: 'भारतीय CPCB वायु गुणवत्ता सूचकांक',
     prominentPollutant: 'मुख्य प्रदूषक',
-    freshnessFresh: 'लाइव व ताज़ा',
+    freshnessFresh: '\u0924\u093e\u091c\u093c\u093e \u092e\u093e\u092a (< 2.5 \u0918\u0902\u091f\u0947)',
     freshnessDelayed: 'विलंबित डेटा',
     freshnessStale: 'पुराना डेटा',
     observedAt: 'मापा गया समय',
     retrievedAt: 'सर्वर पर प्राप्त समय',
     provider: 'वायुमंडलीय डेटा प्रदाता',
-    viewMethodology: 'CPCB NAQI पद्धति',
-    subIndices: 'प्रदूषक उप-सूचकांक',
+    viewMethodology: 'CPCB AQI \u092c\u094d\u0930\u0947\u0915\u092a\u0949\u0907\u0902\u091f \u0938\u0902\u0926\u0930\u094d\u092d',
+    subIndices: '\u092a\u094d\u0930\u0926\u0942\u0937\u0915 \u0938\u0902\u0915\u0947\u0924\u093e\u0924\u094d\u092e\u0915 \u0938\u094d\u0915\u094b\u0930',
     concentration: 'मापी गई सांद्रता',
   },
   actionPlan: {
@@ -84,3 +84,7 @@ export const hi: Translations = {
     offlineModeNote: 'उच्च-सटीक नियतात्मक (Deterministic) इंजन सक्रिय है।',
   },
 };
+
+
+
+

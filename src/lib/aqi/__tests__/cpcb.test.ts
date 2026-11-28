@@ -216,3 +216,65 @@ describe('Unavailable & Safe Metric Extraction', () => {
     expect(unavailable.freshnessStatus).toBe('insufficient-measurements');
   });
 });
+
+describe('Lead (Pb) Pollutant — CPCB Breakpoints & Unmonitored Handling', () => {
+  it('calculates Pb Good indicative score for low annual concentration', () => {
+    // 0.3 µg/m³ falls in Good range (0–0.5 → 0–50)
+    const result = calculateSubIndex('pb', 0.3);
+    expect(result).not.toBeNull();
+    expect(result!.category).toBe('Good');
+    expect(result!.subIndex).toBeGreaterThanOrEqual(0);
+    expect(result!.subIndex).toBeLessThanOrEqual(50);
+    // Linear interpolation: 0 + (50/0.5)*0.3 = 30
+    expect(result!.subIndex).toBe(30);
+  });
+
+  it('calculates Pb Moderate indicative score for mid-range concentration', () => {
+    // 1.5 µg/m³ falls in Moderate (1.01–2.0 → 101–200)
+    const result = calculateSubIndex('pb', 1.5);
+    expect(result).not.toBeNull();
+    expect(result!.category).toBe('Moderate');
+    expect(result!.subIndex).toBeGreaterThanOrEqual(101);
+    expect(result!.subIndex).toBeLessThanOrEqual(200);
+  });
+
+  it('caps Pb at 500 Severe for concentration above highest breakpoint', () => {
+    const result = calculateSubIndex('pb', 10.0);
+    expect(result).not.toBeNull();
+    expect(result!.subIndex).toBe(500);
+    expect(result!.category).toBe('Severe');
+  });
+
+  it('buildUnavailableAirQualityData includes pb: null in subIndices and pollutants', () => {
+    const unavailable = buildUnavailableAirQualityData({
+      state: 'provider-unavailable',
+      locationName: 'Test Area',
+      reason: 'Provider offline.',
+    });
+    expect(unavailable.calculatedAqi.subIndices).toHaveProperty('pb', null);
+    expect(unavailable.pollutants).toHaveProperty('pb', null);
+  });
+});
+
+describe('Data Freshness Status', () => {
+  it('labels an observation 7 hours old as stale', () => {
+    const staleTime = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+    const retrievalTime = new Date().toISOString();
+    const result = evaluateFreshness(staleTime, retrievalTime);
+    expect(result.status).toBe('stale');
+  });
+
+  it('labels an observation 1 hour old as fresh', () => {
+    const freshTime = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const retrievalTime = new Date().toISOString();
+    const result = evaluateFreshness(freshTime, retrievalTime);
+    expect(result.status).toBe('fresh');
+  });
+
+  it('labels an observation 3 hours old as delayed', () => {
+    const delayedTime = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    const retrievalTime = new Date().toISOString();
+    const result = evaluateFreshness(delayedTime, retrievalTime);
+    expect(result.status).toBe('delayed');
+  });
+});

@@ -139,6 +139,17 @@ export const POLLUTANT_BREAKPOINTS: Record<PollutantKey, PollutantBreakpoint[]> 
     { bLow: 1201, bHigh: 1800, iLow: 301, iHigh: 400, category: 'Very Poor' },
     { bLow: 1801, bHigh: 2500, iLow: 401, iHigh: 500, category: 'Severe' },
   ],
+  // Lead (Pb) — CPCB 2014 annual-average breakpoints (µg/m³).
+  // Note: Pb uses annual averaging, unlike most other pollutants (24-hour).
+  // Real-time feeds (WAQI/CAMS) almost never report Pb; display 'Unmonitored' in practice.
+  pb: [
+    { bLow: 0,    bHigh: 0.5,  iLow: 0,   iHigh: 50,  category: 'Good' },
+    { bLow: 0.51, bHigh: 1.0,  iLow: 51,  iHigh: 100, category: 'Satisfactory' },
+    { bLow: 1.01, bHigh: 2.0,  iLow: 101, iHigh: 200, category: 'Moderate' },
+    { bLow: 2.01, bHigh: 3.0,  iLow: 201, iHigh: 300, category: 'Poor' },
+    { bLow: 3.01, bHigh: 3.5,  iLow: 301, iHigh: 400, category: 'Very Poor' },
+    { bLow: 3.51, bHigh: 5.0,  iLow: 401, iHigh: 500, category: 'Severe' },
+  ],
 };
 
 export const POLLUTANT_METADATA: Record<
@@ -147,7 +158,7 @@ export const POLLUTANT_METADATA: Record<
     name: string;
     formula: string;
     unit: 'µg/m³' | 'mg/m³';
-    averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly';
+    averagingPeriod: '24-hour' | '8-hour' | '1-hour' | 'Instantaneous/Hourly' | 'Annual';
     description: string;
   }
 > = {
@@ -199,5 +210,12 @@ export const POLLUTANT_METADATA: Record<
     unit: 'µg/m³',
     averagingPeriod: '24-hour',
     description: 'Originates from agricultural activity, waste dumps, and fertilizer use; caustic to respiratory membranes.',
+  },
+  pb: {
+    name: 'Lead',
+    formula: 'Pb',
+    unit: 'µg/m³',
+    averagingPeriod: 'Annual',
+    description: 'Toxic heavy metal from leaded fuel residues, smelters, and paint; causes neurological damage especially in children.',
   },
 };

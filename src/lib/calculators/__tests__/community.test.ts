@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_COMMUNITY_PLEDGES,
   calculateCommunityImpact,
@@ -34,14 +34,14 @@ describe('Community Neighborhood Abatement Calculator', () => {
       isOfficialRegulatory: false,
       indexTypeLabel: 'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)',
       prominentPollutant: { key: 'pm10', name: 'PM10', subIndex: 215 },
-      subIndices: { pm25: 180, pm10: 215, no2: null, so2: null, co: null, o3: null, nh3: null },
+      subIndices: { pm25: 180, pm10: 215, no2: null, so2: null, co: null, o3: null, nh3: null, pb: null },
       meetsOfficialCriteria: false,
       criteriaExplanation: 'Indicative PM estimate',
       calculatedAt: '2026-11-27T12:05:00Z',
     },
     providerReportedAqi: {
       value: 195,
-      scaleName: 'US EPA AQI (WAQI NowCast Instantaneous)',
+      scaleName: 'US EPA-scale AQI reported by WAQI',
       note: 'US EPA index',
     },
     pollutants: {
@@ -52,6 +52,7 @@ describe('Community Neighborhood Abatement Calculator', () => {
       co: null,
       o3: null,
       nh3: null,
+      pb: null,
     },
   };
 
@@ -107,3 +108,4 @@ describe('Community Neighborhood Abatement Calculator', () => {
     expect(hiNotice).toContain('वायुसाथी AI');
   });
 });
+

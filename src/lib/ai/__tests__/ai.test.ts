@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+﻿import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateDeterministicAiResponse } from '../fallback';
 import { askVayuSathiAssistant } from '../gemini';
 import { aiResponseSchema } from '../types';
@@ -54,7 +54,7 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
       isOfficialRegulatory: true,
       indexTypeLabel: 'Official CPCB NAQI (Regulatory)',
       prominentPollutant: { key: 'pm25', name: 'Fine Particulate Matter (PM2.5)', subIndex: 285 },
-      subIndices: { pm25: 285, pm10: 193, no2: 50, so2: 20, co: null, o3: null, nh3: null },
+      subIndices: { pm25: 285, pm10: 193, no2: 50, so2: 20, co: null, o3: null, nh3: null, pb: null },
       meetsOfficialCriteria: true,
       criteriaExplanation: 'Compliant with CPCB NAQI standard (4 monitored pollutants including PM2.5 & PM10).',
       calculatedAt: '2026-11-24T12:02:00Z',
@@ -107,6 +107,7 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
       co: null,
       o3: null,
       nh3: null,
+      pb: null,
     },
   };
 
@@ -126,14 +127,14 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
       isOfficialRegulatory: false,
       indexTypeLabel: 'Indicative CPCB Breakpoint Estimate (Ground Station US-EPA Proxy)',
       prominentPollutant: { key: 'pm25', name: 'Fine Particulate Matter (PM2.5)', subIndex: 285 },
-      subIndices: { pm25: 285, pm10: null, no2: null, so2: null, co: null, o3: null, nh3: null },
+      subIndices: { pm25: 285, pm10: null, no2: null, so2: null, co: null, o3: null, nh3: null, pb: null },
       meetsOfficialCriteria: false,
       criteriaExplanation: 'Partial particulate proxy only; official CPCB NAQI unavailable.',
       calculatedAt: '2026-11-24T12:02:00Z',
     },
     providerReportedAqi: {
       value: 182,
-      scaleName: 'US EPA AQI (WAQI NowCast Instantaneous)',
+      scaleName: 'US EPA-scale AQI reported by WAQI',
       note: 'US-EPA scale reported by station feed.',
     },
   };
@@ -160,7 +161,7 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
     expect(proxyRes.groundedDataUsed.officialCpcbNaqi).toBeNull();
     expect(proxyRes.groundedDataUsed.indicativeCpcbEstimate).toBe(285);
     expect(proxyRes.groundedDataUsed.providerNativeAqi).toBe(182);
-    expect(proxyRes.groundedDataUsed.providerNativeScale).toContain('US EPA AQI');
+    expect(proxyRes.groundedDataUsed.providerNativeScale).toContain('US EPA-scale AQI reported by WAQI');
   });
 
   it('strictly grounds answer in outdoor CPCB reading and advises against outdoor sports in Poor air', () => {
@@ -269,3 +270,4 @@ describe('Gemini AI Assistant & Deterministic Fallback Engine', () => {
     }
   });
 });
+

@@ -127,7 +127,7 @@ describe('ProviderCoordinator & Caching Pipeline', () => {
     expect(res1.data.attributionText).toContain('CPCB');
     expect(res1.data.attributionText).toContain('World Air Quality Index Project');
     expect(res1.data.providerReportedAqi?.value).toBe(149);
-    expect(res1.data.providerReportedAqi?.scaleName).toContain('US EPA AQI');
+    expect(res1.data.providerReportedAqi?.scaleName).toContain('US EPA-scale AQI reported by WAQI');
     // Inverted PM2.5 must be ~55 ug/m3 (not corrupted raw 149 ug/m3)
     expect(res1.data.pollutants.pm25?.concentration).toBeCloseTo(55, 0);
     expect(res1.data.pollutants.co).toBeNull();

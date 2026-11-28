@@ -25,14 +25,14 @@ export const en: Translations = {
   aqi: {
     cpcbAqi: 'Indian CPCB Air Quality Index',
     prominentPollutant: 'Primary Pollutant',
-    freshnessFresh: 'Live & Fresh',
+    freshnessFresh: 'Fresh Observation (< 2.5 hrs)',
     freshnessDelayed: 'Delayed Feed',
     freshnessStale: 'Stale / Historical',
     observedAt: 'Observed',
     retrievedAt: 'Server Retrieved',
     provider: 'Atmospheric Data Provider',
-    viewMethodology: 'CPCB NAQI Methodology',
-    subIndices: 'Pollutant Sub-Indices',
+    viewMethodology: 'CPCB AQI Breakpoint Reference',
+    subIndices: 'Pollutant Indicative Scores',
     concentration: 'Measured Concentration',
   },
   actionPlan: {
