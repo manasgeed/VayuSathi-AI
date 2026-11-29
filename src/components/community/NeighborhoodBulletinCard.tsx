@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/community/NeighborhoodBulletinCard.tsx
+// WhatsApp-ready bilingual neighborhood smog alert card with copy action
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

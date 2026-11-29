@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/providers/waqiUtils.ts
+// Haversine station proximity calculation, US-EPA IAQI inversion & agency attribution
+// ============================================================
+
 export const MAX_WAQI_STATION_DISTANCE_KM = 50;
 
 /**

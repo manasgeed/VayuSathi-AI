@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/planner/windowState.ts
+// Derives diurnal environmental baselines from CAMS forecast and telemetry
+// ============================================================
+
 import { AirQualityData, CpcbCategory } from '../aqi/types';
 import { calculateSubIndex, getCategoryFromAqi } from '../aqi/cpcb';
 import { WindowKey } from './types';

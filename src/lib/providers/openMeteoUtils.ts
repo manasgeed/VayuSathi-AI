@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/providers/openMeteoUtils.ts
+// Open-Meteo hourly CAMS array parser and WMO weather descriptions
+// ============================================================
+
 import { AirQualityData } from '../aqi/types';
 
 /**

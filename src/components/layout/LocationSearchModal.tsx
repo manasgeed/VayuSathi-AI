@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/layout/LocationSearchModal.tsx
+// Interactive city, GPS, and Indian PIN code location picker dialog
+// ============================================================
+
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import { GeocodeLocation, INDIAN_CITY_PRESETS } from '@/lib/geocoding';

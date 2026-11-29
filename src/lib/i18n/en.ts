@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/i18n/en.ts
+// English UI copy dictionary
+// ============================================================
+
 import { Translations } from './types';
 
 export const en: Translations = {

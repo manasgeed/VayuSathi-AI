@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/planner/types.ts
+// Structured daily action plan and time-window interfaces
+// ============================================================
+
 import { EnvironmentalAvailabilityState } from '../aqi/types';
 
 export type WindowKey = 'morning' | 'afternoon' | 'evening';

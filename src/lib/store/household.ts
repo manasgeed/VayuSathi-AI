@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/store/household.ts
+// Browser localStorage persistence facade using Zod validation & external store sync
+// ============================================================
+
 import { householdSchema, HouseholdProfile } from './schema';
 import { DEFAULT_HOUSEHOLD } from './personas';
 

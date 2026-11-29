@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/layout/LocationResultItem.tsx
+// Single geocoding result item showing coordinate availability status
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

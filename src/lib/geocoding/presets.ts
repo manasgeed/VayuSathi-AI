@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/geocoding/presets.ts
+// Verified coordinates and metadata for major Indian cities
+// ============================================================
+
 import { GeocodeLocation } from './types';
 
 export const INDIAN_CITY_PRESETS: GeocodeLocation[] = [

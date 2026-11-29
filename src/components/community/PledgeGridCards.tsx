@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/community/PledgeGridCards.tsx
+// Collective emission pledge toggle cards grid
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

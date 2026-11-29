@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/store/schema.ts
+// Strict Zod schemas for household profiles and validated storage boundaries
+// ============================================================
+
 import { z } from 'zod';
 import { GeocodeLocation } from '../geocoding';
 

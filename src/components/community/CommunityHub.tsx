@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/community/CommunityHub.tsx
+// Illustrative neighborhood RWA action simulation & society bulletin generator
+// ============================================================
+
+'use client';
 
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { AirQualityData } from '@/lib/aqi/types';

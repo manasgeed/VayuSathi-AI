@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/security/__tests__/rateLimit.test.ts
+// Unit tests for sliding-window rate limits and prompt-injection defense
+// ============================================================
+
 import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import {

@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/planner/DailyActionPlan.tsx
+// Time-slotted Morning, Afternoon, and Evening personalized household plan view
+// ============================================================
+
+'use client';
 
 import React, { useState } from 'react';
 import { DailyHouseholdPlan, WindowKey } from '@/lib/planner/types';

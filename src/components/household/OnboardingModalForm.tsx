@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/household/OnboardingModalForm.tsx
+// Household profile form body connecting location, commute & vulnerability inputs
+// ============================================================
+
 'use client';
 
 import React, { useEffect, useState } from 'react';

@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/security/promptGuard.ts
+// Prompt injection detector & XML delimiter text sanitizer
+// ============================================================
+
 import { stripControlChars } from './rateLimit';
 
 const PROMPT_INJECTION_PATTERNS: RegExp[] = [

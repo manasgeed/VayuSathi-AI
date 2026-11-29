@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/household/HomeCommuteSection.tsx
+// Home purifier, traffic proximity, and primary commute configuration section
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

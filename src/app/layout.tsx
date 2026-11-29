@@ -1,3 +1,8 @@
+// ============================================================
+// src/app/layout.tsx
+// Root Next.js App Router layout with WCAG skip-to-content link and fonts
+// ============================================================
+
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 

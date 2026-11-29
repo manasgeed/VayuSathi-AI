@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/planner/generator.ts
+// Daily household action planner orchestrator separating unavailable states
+// ============================================================
+
 import { AirQualityData } from '../aqi/types';
 import { extractSafeAqiMetric } from '../aqi/cpcb';
 import { HouseholdProfile } from '../store/household';

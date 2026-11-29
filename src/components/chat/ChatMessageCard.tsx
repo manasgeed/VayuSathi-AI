@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/chat/ChatMessageCard.tsx
+// Structured AI chat bubble showing grounded CPCB/Indicative badges & citations
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

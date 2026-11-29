@@ -20,6 +20,10 @@
 - **Context:** GenAI recommendations must cite verified telemetry even under upstream outages, missing keys, or prompt-injection attempts.
 - **Decision:** `POST /api/chat` rejects client-submitted `aqData` (`HTTP 400`), strips injection patterns, fetches verified telemetry server-side, constrains `@google/genai` (`gemini-3.8-flash` / `gemini-3.5-flash-lite`) via JSON `responseSchema` + `aiResponseSchema`, and falls back deterministically (`src/lib/ai/fallback.ts`).
 
-## ADR-006: Modular Source File Limits & Zero-`any` Type Discipline
-- **Context:** Large monolithic UI components and catch-all `any` annotations degrade maintainability and static verification.
-- **Decision:** Maintain non-test application modules under 200 lines (`src/hooks/`, `src/components/*`, `src/lib/*`), enforce `0` explicit `any` types with strict `tsconfig.json` flags (`noImplicitAny`, `noUnusedLocals`, `noUnusedParameters`), and run React + TypeScript Oxlint checks with `--deny-warnings`.
+## ADR-006: Universal Modular Limits, Complexity Ceilings & Production CSP Lock
+- **Context:** Large monolithic modules, unannotated files, relaxed JS flags, and deep branching degrade auditability and automated code quality checks.
+- **Decision:** Keep every `.ts`/`.tsx` file across `src/` (both application and test suites) `<= 200` lines, restrict pure API/domain functions (`src/lib/`, `src/app/api/`) to `<= 60` non-blank lines, enforce cyclomatic complexity `<= 20` and `max-depth <= 4` in `.oxlintrc.json`, set `"allowJs": false` in `tsconfig.json`, and lock out `'unsafe-eval'` from production CSP while applying HSTS (`next.config.ts`).
+
+## ADR-007: Telemetry-Pinned SHA-256 LRU Caching for Repeat Chat Queries
+- **Context:** Repeated household chat questions over unchanged live AQI telemetry incur unnecessary Gemini calls and latency, whereas naive caching risks serving stale AQI readings after station refreshes.
+- **Decision:** Introduce a bounded 64-entry SHA-256 cache (`src/lib/ai/chatCache.ts`, 3-min TTL) keyed on query text, household flags, and verified `observationTime`/`aqi`/`pm25`/`freshnessStatus`, alongside `GET /api/health` readiness reporting.

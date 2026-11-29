@@ -6,8 +6,30 @@
     "no-debugger": "error",
     "no-eval": "error",
     "no-implied-eval": "error",
+    "max-depth": ["error", 4],
+    "complexity": ["error", 20],
+    "max-lines": ["error", { "max": 200 }],
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
     "react/rules-of-hooks": "error"
   },
+  "overrides": [
+    {
+      "files": ["src/lib/**/*.ts", "src/app/api/**/*.ts"],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          { "max": 60, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    },
+    {
+      "files": ["**/__tests__/**"],
+      "rules": {
+        "max-lines-per-function": "off"
+      }
+    }
+  ],
   "ignorePatterns": [
     ".next/**",
     "node_modules/**",

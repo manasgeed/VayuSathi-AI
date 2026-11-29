@@ -1,13 +1,24 @@
+// ============================================================
+// next.config.ts
+// Next.js security headers & environment-aware CSP policy
+// ============================================================
+
 import type { NextConfig } from 'next';
 
 const isVercelPreview = process.env.VERCEL_ENV === 'preview';
+const allowDevEval = process.env.NODE_ENV !== 'production';
 
-// Allow Vercel Toolbar scripts only in Preview deployments while keeping Production CSP strict.
+// Allow 'unsafe-eval' only in local dev / preview overlays; keep production CSP strictly locked down.
+const scriptSrc = [
+  "'self'",
+  "'unsafe-inline'",
+  ...(allowDevEval ? ["'unsafe-eval'"] : []),
+  ...(isVercelPreview ? ['https://vercel.live'] : []),
+].join(' ');
+
 const CSP_POLICY = [
   "default-src 'self'",
-  isVercelPreview
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src ${scriptSrc}`,
   isVercelPreview
     ? "style-src 'self' 'unsafe-inline' https://vercel.live"
     : "style-src 'self' 'unsafe-inline'",
@@ -34,6 +45,10 @@ const nextConfig: NextConfig = {
           {
             key: 'Content-Security-Policy',
             value: CSP_POLICY,
+          },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains',
           },
           {
             key: 'X-Content-Type-Options',

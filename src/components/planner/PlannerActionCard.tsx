@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/planner/PlannerActionCard.tsx
+// Explainable action recommendation card with trigger & limitation disclosure
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

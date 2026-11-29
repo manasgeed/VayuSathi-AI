@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/aqi/breakpoints.ts
+// Official Indian CPCB National AQI piecewise linear breakpoint tables
+// ============================================================
+
 import { CpcbCategory, PollutantBreakpoint, PollutantKey } from './types';
 
 export const CPCB_CATEGORIES: Record<

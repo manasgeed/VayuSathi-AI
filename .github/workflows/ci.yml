@@ -8,7 +8,7 @@ on:
 
 jobs:
   verify:
-    name: Lint, Test & Build
+    name: Lint, Test, Coverage & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -27,8 +27,8 @@ jobs:
       - name: Static analysis & TypeScript check
         run: npm run lint
 
-      - name: Run full Vitest suite (Unit, Security, UI, API)
-        run: npm test
+      - name: Run full Vitest suite with V8 coverage
+        run: npm run test:coverage
 
       - name: Build Next.js production bundle
         run: npm run build

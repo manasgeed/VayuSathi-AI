@@ -1,27 +1,27 @@
 # VayuSathi AI — Code Quality Verification Report
 
-**Standards Enforced:** Strict TypeScript + Zero `any` Policy + Modular File Boundaries (`<= 200` Lines per Non-Test Module) + Oxlint React/TS Cleanliness
+**Standards Enforced:** Strict TypeScript (`allowJs: false`, zero `any`) + Universal Modular File Limits (`<= 200` Lines Across All Non-Test & Test Files) + Pure Function Bounds (`<= 60` Lines, `complexity <= 20`, `max-depth <= 4`) + Oxlint React/TS Cleanliness
 
 ---
 
-## 1. Modular Source Metrics
-- **Non-test source files exceeding 200 lines:** `0` across the entire `src/` tree.
-- **Explicit `any` type annotations in `src/`:** `0`.
-- **Key Modular Extractions:**
-  - `src/app/page.tsx` (`157` lines) delegates orchestration to custom hook `src/hooks/useAirQualityDashboard.ts` and `src/components/layout/SidebarNav.tsx`.
-  - `src/components/indoor/IndoorAirHub.tsx` (`32` lines) composes `CadrCalculatorSection.tsx`, `CadrBoundField.tsx`, `PurifierCadrControl.tsx`, `CadrResultsGrid.tsx`, `WindowVentilationCard.tsx`, and `IaqHacksGrid.tsx`.
-  - `src/components/aqi/AqiHeroCard.tsx` delegates telemetry provenance and formatting to `HeroTelemetryColumn.tsx` and `heroHelpers.ts`.
-  - `src/components/planner/DailyActionPlan.tsx` delegates item cards to `PlannerActionCard.tsx`; `src/lib/planner/generator.ts` delegates to `windowState.ts`, `unavailablePlan.ts`, `morningAfternoonSlots.ts`, and `eveningSlots.ts`.
-  - `src/lib/aqi/`, `src/lib/providers/`, `src/lib/geocoding/`, `src/lib/store/`, `src/components/chat/`, `src/components/commute/`, `src/components/community/`, `src/components/household/`, and `src/components/layout/` all decompose cleanly under 200 lines per file.
+## 1. Modular Source & Function Architecture
+- **Files exceeding 200 lines across entire `src/` tree (`109` `.ts`/`.tsx` files):** **`0`** (max non-test file: `194` lines `LocationSearchModal.tsx`; max test file: `185` lines `planner.test.ts`).
+- **Explicit `any` type annotations & `@ts-ignore` directives:** **`0`**.
+- **Module Documentation Headers:** Standardized `// === path / description ===` header banners across `src/`.
+- **Clean Structural Extractions:**
+  - `src/app/page.tsx` delegates workspace state to `src/hooks/useAirQualityDashboard.ts` + `useTelemetryFeed.ts` and view routing to `src/components/layout/DashboardTabContent.tsx`.
+  - `src/app/api/chat/route.ts` delegates input validation & telemetry verification to `src/lib/ai/chatRouteHelpers.ts` and telemetry-pinned LRU caching to `src/lib/ai/chatCache.ts`.
+  - `src/lib/providers/waqi.ts` & `open-meteo.ts` delegate payload transformation & proximity guardrails cleanly to `waqiMapper.ts` / `waqiUtils.ts` and `openMeteoMapper.ts` / `openMeteoUtils.ts`.
+  - `src/lib/ai/fallback.ts` delegates domain responses cleanly to `fallbackTopics.ts`; `src/lib/planner/generator.ts` decomposes into `windowState.ts`, `unavailablePlan.ts`, `morningAfternoonSlots.ts`, `afternoonSlots.ts`, and `eveningSlots.ts`.
+  - Presentation components decompose charts (`sparklineGeometry.ts`), CADR state (`useCadrDimensions.ts`), CPCB matrix (`CpcbBreakpointsMatrix.tsx`), hero selectors (`heroHelpers.ts`), and chat header (`ChatHeaderBar.tsx`).
 
 ---
 
-## 2. Compiler & Linter Verification
-- **TypeScript (`tsconfig.json`):** `strict`, `noImplicitAny`, `strictNullChecks`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` -> `tsc --noEmit` passes with `0` errors.
-- **Static & React Hooks Linter (`.oxlintrc.json`):** `oxlint --deny-warnings` with `react`, `typescript`, and `oxc` plugins (`react/rules-of-hooks: error`, `eqeqeq: error`, zero React Compiler warnings) -> `Found 0 warnings and 0 errors` across `93` files and `117` rules (`30ms`).
+## 2. Static Analysis & Strict Compiler Verification
+- **TypeScript (`tsconfig.json`):** `strict: true`, `allowJs: false`, `noImplicitAny: true`, `strictNullChecks: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true` → `tsc --noEmit` exits cleanly (`0` errors).
+- **Oxlint (`.oxlintrc.json`):** `oxlint --deny-warnings` enforcing `max-lines: 200`, `complexity: 20`, `max-depth: 4`, `max-lines-per-function: 60` (on `src/lib/**/*.ts` & `src/app/api/**/*.ts`), `typescript/no-explicit-any`, `typescript/ban-ts-comment`, `eqeqeq`, and `react/rules-of-hooks` → **`Found 0 warnings and 0 errors`** across **`114` files** and **`123` rules**.
 
 ---
 
-## 3. Automated Testing & Build Verification
-- **Vitest (`npm test -- --run`):** `11 / 11` test files, `90 / 90` tests passing (`100%` pass rate covering CPCB math, WAQI/CAMS providers, geocoding, rate limits/prompt guard, API routes, CADR physics, commute math, community simulation, planner, AI grounding/fallback, and JSDOM UI/accessibility).
-- **Production Bundle (`npm run build`):** Next.js `15.5.29` clean compile (`/` `67.4 kB`, First Load JS `170 kB`, dynamic server API routes `131 B` each).
+## 3. Automated Testing & Coverage Summary
+- **Vitest (`npm test` & `npm run test:coverage`):** `16 / 16` test suites, `71 / 71` passing assertions (`100%` pass rate) with V8 coverage (**`84.05%` statements/lines**, `lib/aqi 98.01%`, `lib/i18n 98.3%`, `lib/calculators 93.8%`, `lib/providers 92.38%`, `lib/planner 90.06%`).

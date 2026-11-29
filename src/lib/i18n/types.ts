@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/i18n/types.ts
+// Strictly typed internationalization dictionary contract
+// ============================================================
+
 export type Language = 'en' | 'hi';
 
 export interface Translations {

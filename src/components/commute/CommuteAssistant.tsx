@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/commute/CommuteAssistant.tsx
+// Multi-modal Indian urban commute CO2 and inhalation comparison module
+// ============================================================
+
+'use client';
 
 import React, { useState } from 'react';
 import { compareCommuteOptions, COMMUTE_MODES_DATA } from '@/lib/calculators/commute';

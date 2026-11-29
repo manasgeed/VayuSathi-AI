@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/WindowVentilationCard.tsx
+// Dynamic outdoor-AQI-grounded window ventilation timing advisory
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

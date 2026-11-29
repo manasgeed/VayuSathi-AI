@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/household/PersonaSwitcher.tsx
+// Preset judge scenario selector buttons with aria-pressed state
+// ============================================================
+
+'use client';
 
 import React from 'react';
 import { JUDGE_PERSONAS, HouseholdProfile } from '@/lib/store/household';

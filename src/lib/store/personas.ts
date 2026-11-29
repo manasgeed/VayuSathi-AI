@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/store/personas.ts
+// Curated Challenge 06 evaluation personas across Delhi, Lucknow, and Mumbai
+// ============================================================
+
 import { INDIAN_CITY_PRESETS } from '../geocoding';
 import { HouseholdProfile } from './schema';
 

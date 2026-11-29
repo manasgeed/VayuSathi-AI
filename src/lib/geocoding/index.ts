@@ -1,8 +1,40 @@
+// ============================================================
+// src/lib/geocoding/index.ts
+// Indian city and Postal PIN geocoding orchestrator with preset fallback
+// ============================================================
+
 import { GeocodeLocation, OpenMeteoGeoResult, PostalPostOffice } from './types';
 import { INDIAN_CITY_PRESETS, filterPresets, matchesIndianState } from './presets';
 
 export type { GeocodeLocation };
 export { INDIAN_CITY_PRESETS };
+
+async function lookupOpenMeteoCandidate(
+  specName: string,
+  requireDistrictMatch: boolean,
+  strippedDistrict: string,
+  poState?: string
+): Promise<OpenMeteoGeoResult | undefined> {
+  const geoRes = await fetch(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+      specName
+    )}&count=15&language=en&format=json`
+  );
+  if (!geoRes.ok) return undefined;
+
+  const geoJson = (await geoRes.json()) as { results?: OpenMeteoGeoResult[] };
+  const stateVerified = (geoJson.results || []).filter(
+    (r) => r.country_code === 'IN' && matchesIndianState(r.admin1, poState)
+  );
+  if (!requireDistrictMatch) return stateVerified[0];
+
+  const dLower = strippedDistrict.toLowerCase();
+  return stateVerified.find((r) => {
+    const admin2 = typeof r.admin2 === 'string' ? r.admin2.toLowerCase() : '';
+    const nameLower = typeof r.name === 'string' ? r.name.toLowerCase() : '';
+    return Boolean((dLower && admin2.includes(dLower)) || (dLower && nameLower === dLower));
+  });
+}
 
 async function resolvePinCandidateCoordinates(
   po: PostalPostOffice,
@@ -27,27 +59,12 @@ async function resolvePinCandidateCoordinates(
 
   for (const spec of candidateSpecs) {
     try {
-      const geoRes = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          spec.name
-        )}&count=15&language=en&format=json`
+      const bestMatch = await lookupOpenMeteoCandidate(
+        spec.name,
+        spec.requireDistrictMatch,
+        strippedDistrict,
+        po.State
       );
-      if (!geoRes.ok) continue;
-
-      const geoJson = (await geoRes.json()) as { results?: OpenMeteoGeoResult[] };
-      const stateVerified = (geoJson.results || []).filter(
-        (r) => r.country_code === 'IN' && matchesIndianState(r.admin1, po.State)
-      );
-
-      const bestMatch = spec.requireDistrictMatch
-        ? stateVerified.find((r) => {
-            const dLower = strippedDistrict.toLowerCase();
-            const admin2 = typeof r.admin2 === 'string' ? r.admin2.toLowerCase() : '';
-            const nameLower = typeof r.name === 'string' ? r.name.toLowerCase() : '';
-            return Boolean((dLower && admin2.includes(dLower)) || (dLower && nameLower === dLower));
-          })
-        : stateVerified[0];
-
       if (bestMatch) {
         return {
           id: `pin-${pincode}`,
@@ -84,18 +101,13 @@ async function resolvePinCandidateCoordinates(
  */
 export async function searchLocations(query: string): Promise<GeocodeLocation[]> {
   const trimmed = query.trim();
-  if (!trimmed || trimmed.length < 2) {
-    return INDIAN_CITY_PRESETS;
-  }
+  if (!trimmed || trimmed.length < 2) return INDIAN_CITY_PRESETS;
 
   if (/^[1-9][0-9]{5}$/.test(trimmed)) {
     try {
       const pinRes = await fetch(`https://api.postalpincode.in/pincode/${trimmed}`);
       if (pinRes.ok) {
-        const pinData = (await pinRes.json()) as Array<{
-          Status?: string;
-          PostOffice?: PostalPostOffice[];
-        }>;
+        const pinData = (await pinRes.json()) as Array<{ Status?: string; PostOffice?: PostalPostOffice[] }>;
         const postOffice = pinData[0]?.PostOffice?.[0];
         if (pinData[0]?.Status === 'Success' && postOffice) {
           return [await resolvePinCandidateCoordinates(postOffice, trimmed)];

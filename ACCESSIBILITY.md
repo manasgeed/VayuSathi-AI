@@ -18,5 +18,6 @@
 - **Dynamic Live Regions (`src/app/page.tsx`):** Loading telemetry banners use `role="status" aria-live="polite"`.
 
 ## 3. Multilingual & Responsive Inclusivity
-- Bilingual **English / Hindi (`हिन्दी`)** toggle (`src/lib/i18n/en.ts`, `hi.ts`) covering navigation tabs, AQI categories, health advisories, evaluator prompts, and community bulletins.
+- Bilingual **English / Hindi (`हिन्दी`)** toggle (`src/lib/i18n/en.ts`, `hi.ts`) synchronizing `<html lang="en|hi">` dynamically via `useAirQualityDashboard.ts` and covering navigation tabs, AQI categories, health advisories, evaluator prompts, and community bulletins.
+- Decorative vector icons inside controls carry `aria-hidden="true"` so assistive screen readers announce clean button labels without icon noise.
 - Responsive mobile, tablet, laptop, and desktop layouts verified across `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` viewports without horizontal page overflow or inaccessible touch targets.

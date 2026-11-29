@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/IndoorAirHub.tsx
+// Indoor air quality mitigation hub pairing CADR, ventilation & IAQ hacks
+// ============================================================
+
 'use client';
 
 import React from 'react';

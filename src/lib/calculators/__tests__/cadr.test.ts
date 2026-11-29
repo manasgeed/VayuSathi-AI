@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/calculators/__tests__/cadr.test.ts
+// Unit tests for ANSI/AHAM AC-1 room CADR & clamp validation
+// ============================================================
+
 import { describe, it, expect } from 'vitest';
 import { calculateRoomCadr, CADR_INPUT_BOUNDS } from '../cadr';
 

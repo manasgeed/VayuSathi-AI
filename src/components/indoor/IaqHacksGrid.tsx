@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/IaqHacksGrid.tsx
+// Evidence-based IAQ guidance covering coils, tadka exhaust, DIY HEPA & plants
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

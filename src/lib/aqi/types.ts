@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/aqi/types.ts
+// Core TypeScript interfaces for air telemetry, CPCB results & unavailability
+// ============================================================
+
 export type CpcbCategory = 
   | 'Good'
   | 'Satisfactory'

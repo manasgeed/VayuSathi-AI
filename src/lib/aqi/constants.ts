@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/aqi/constants.ts
+// CPCB category metadata and 8 regulated pollutant definitions
+// ============================================================
+
 import { PollutantKey } from './types';
 
 export { CPCB_CATEGORIES, POLLUTANT_BREAKPOINTS } from './breakpoints';

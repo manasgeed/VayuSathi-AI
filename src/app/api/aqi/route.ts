@@ -1,3 +1,9 @@
+// ============================================================
+// src/app/api/aqi/route.ts
+// Real-time AQI & CAMS environmental telemetry route with strict
+// WAQI no-store cache compliance and rate limiting
+// ============================================================
+
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { airQualityCoordinator } from '@/lib/providers';
@@ -5,6 +11,7 @@ import {
   applyRateLimitHeaders,
   consumeRateLimit,
   getClientIdentifier,
+  RateLimitResult,
 } from '@/lib/security/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -24,9 +31,41 @@ const querySchema = z.object({
   refresh: z.enum(['true', 'false']).optional(),
 });
 
-export async function GET(request: NextRequest) {
-  const clientId = getClientIdentifier(request);
-  const rate = consumeRateLimit(`aqi:${clientId}`, 60, 60_000);
+function parseAqiQuery(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  return querySchema.safeParse({
+    lat: searchParams.get('lat'),
+    lon: searchParams.get('lon'),
+    locationName: searchParams.get('locationName') || undefined,
+    provider: searchParams.get('provider') || undefined,
+    refresh: searchParams.get('refresh') || undefined,
+  });
+}
+
+function attachAqiHeaders(
+  response: NextResponse,
+  dataType: string,
+  rate: RateLimitResult
+): NextResponse {
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  applyRateLimitHeaders(response, rate);
+
+  if (dataType === 'ground-station-observation') {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    response.headers.set('Pragma', 'no-cache');
+  } else {
+    response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  }
+  return response;
+}
+
+/**
+ * Fetches server-verified ground station (WAQI) or model forecast (CAMS) telemetry.
+ */
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const rate = consumeRateLimit(`aqi:${getClientIdentifier(request)}`, 60, 60_000);
   if (!rate.allowed) {
     const blocked = NextResponse.json(
       { success: false, error: 'Too many air quality requests. Please retry shortly.' },
@@ -36,27 +75,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { searchParams } = new URL(request.url);
-    const parsed = querySchema.safeParse({
-      lat: searchParams.get('lat'),
-      lon: searchParams.get('lon'),
-      locationName: searchParams.get('locationName') || undefined,
-      provider: searchParams.get('provider') || undefined,
-      refresh: searchParams.get('refresh') || undefined,
-    });
-
+    const parsed = parseAqiQuery(request);
     if (!parsed.success) {
       return NextResponse.json(
-        {
-          error: 'Invalid query parameters',
-          details: parsed.error.flatten(),
-        },
+        { error: 'Invalid query parameters', details: parsed.error.flatten() },
         { status: 400 }
       );
     }
 
     const { lat, lon, locationName, provider, refresh } = parsed.data;
-
     const result = await airQualityCoordinator.fetchAirQuality({
       lat,
       lon,
@@ -74,24 +101,8 @@ export async function GET(request: NextRequest) {
         availableProviders: airQualityCoordinator.getAvailableProviders(),
       },
     });
-
-    // Security and compliance headers:
-    // WAQI ground station data MUST NOT be cached or redistributed by proxies/CDNs.
-    response.headers.set('X-Content-Type-Options', 'nosniff');
-    response.headers.set('X-Frame-Options', 'DENY');
-    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    applyRateLimitHeaders(response, rate);
-
-    if (result.data.dataType === 'ground-station-observation') {
-      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-      response.headers.set('Pragma', 'no-cache');
-    } else {
-      response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-    }
-
-    return response;
+    return attachAqiHeaders(response, result.data.dataType, rate);
   } catch (error: unknown) {
-    // CWE-209 defense: log details server-side only; never expose internal provider details to client
     console.error('AQI API Route Error:', error instanceof Error ? error.message : 'Upstream failure');
     return NextResponse.json(
       {

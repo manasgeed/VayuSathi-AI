@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/geocoding/__tests__/geocoding.test.ts
+// Unit tests for 6-digit PIN geocoding and unavailable-coordinate honesty
+// ============================================================
+
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { searchLocations, INDIAN_CITY_PRESETS } from '../index';
 

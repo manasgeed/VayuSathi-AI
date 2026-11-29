@@ -1,28 +1,36 @@
 # Testing & Verification Manifest — VayuSathi AI
 
-**Project:** VayuSathi AI (वायुसाथी) | **Framework:** Vitest v3.2.7 + React Testing Library + JSDOM
+**Project:** VayuSathi AI (वायुसाथी) | **Framework:** Vitest v3.0.5 + V8 Coverage + React Testing Library + JSDOM
 
 ---
 
-## 1. Multi-Tier Automated Test Suites (90 Tests Across 11 Files)
+## 1. Automated Verification Suites (71 Assertions Across 16 Suites)
 
-| Suite | Scope | Tests | Key Assertions |
-| :--- | :--- | :---: | :--- |
-| `src/lib/aqi/__tests__/cpcb.test.ts` | CPCB 2014 Math & Unavailability | 25 | Breakpoint interpolation across 8 pollutants (including 24-hr Pb breakpoints & rejection of instantaneous Pb inputs), 3-pollutant/particulate gates, partial pollutant handling (`officialAqi: null`), 16-hr averaging requirement, freshness states, `extractSafeAqiMetric` & `buildUnavailableAirQualityData` (`null` preservation). |
-| `src/lib/providers/__tests__/provider.test.ts` | Providers & Compliance | 4 | CAMS Global (~45 km) attribution & 10-min cache behavior, CO µg/m³->mg/m³ normalization, WAQI zero-caching enforcement (`cache: 'no-store'`), US-EPA PM inversion, Pb kept unmonitored (`null`), agency provenance, and `> 50 km` out-of-region WAQI station rejection with CAMS fallback. |
-| `src/lib/geocoding/__tests__/geocoding.test.ts` | PIN & City Geocoding | 2 | PIN resolution for valid locality (`462023` Bhopal) and explicit `coordinatesAvailable: false` return when coordinates are unavailable (no preset city substitution). |
-| `src/lib/calculators/__tests__/cadr.test.ts` | Indoor CADR Physics | 3 | Room volume, ANSI/AHAM AC-1 CADR, 80% clean-down duration, purifier adequacy checks, and `CADR_INPUT_BOUNDS` / `NaN` boundary clamping. |
-| `src/lib/calculators/__tests__/commute.test.ts` | Sustainable Commute | 2 | ARAI carbon savings, modeled inhalation exposure factor comparison, tree sequestration equivalents. |
-| `src/lib/calculators/__tests__/community.test.ts` | Neighborhood Impact | 4 | Multi-home simulation scaling across RWA pledges, bounds clamping, bilingual English/Hindi bulletin notices (including telemetry-unavailable safety handling). |
-| `src/lib/planner/__tests__/planner.test.ts` | Household Planner | 6 | Distinct diurnal recommendations across Personas A/B/C with compliant CPCB fixtures, `hourlyForecast` present vs absent basis labeling, unavailable fallback (no fake 50/Good), and stale-data caution. |
-| `src/lib/ai/__tests__/ai.test.ts` | GenAI & Fallback Integrity | 8 | Nullable `Official CPCB NAQI` vs `Indicative Estimate` vs `Provider Native AQI` separation, Zod validation, prompt WAQI/unitored Pb grounding, missing `GEMINI_API_KEY` fallback, mocked Gemini 503 failure fallback, stale freshness alerts, unavailable telemetry safety. |
-| `src/lib/security/__tests__/rateLimit.test.ts` | Rate Limiter & Prompt Guard | 6 | Sliding-window quota tracking, HTTP 429 behavior, rightmost `x-forwarded-for` & trusted `x-vercel-forwarded-for` proxy extraction, prompt-injection detection, delimiter sanitization. |
-| `src/app/api/__tests__/api.test.ts` | Server API Routes & Security | 16 | Zod 400 validation, server-side AQI fetch inside `POST /api/chat`, external-provider outage fallback, rejection of client-spoofed `aqData` (400), strict profile rejection (400), prompt-injection rejection (400), 16 KB payload limit (413), Open-Meteo `/api/aqi`, `/api/geocode`, HTTP 429 rate limits. |
-| `src/components/__tests__/ui.test.tsx` | JSDOM UI & Accessibility | 14 | Landmarks (`header`, `nav`, `main`, `footer`), SVG `.sr-only` twins, `HourlyTrendCard`, all 8 pollutants (`Indicative CPCB-breakpoint PM Score`) & `Unmonitored` Pb in `PollutantGrid`, 24-hr Pb matrix in `CpcbScaleGuide`, `AqiHeroCard` & `IndoorAirHub` unavailable states, CADR input/slider bounds & alerts, `CommuteAssistant` directional inhalation copy, `CommunityHub` simulation disclosure, `DailyActionPlan` tabs, 6-module navigation, EN/HI toggle, 502 error recovery. |
+| Suite | Scope | Tests | Key Verified Behaviors |
+|---|---| :---: |---|
+| `src/lib/aqi/__tests__/cpcbBreakpoints.test.ts` | CPCB 2014 Math & Rules | 10 | Linear breakpoint interpolation across 8 pollutants, 3-pollutant & particulate gates, 16-hr averaging compliance, and model forecast separation. |
+| `src/lib/aqi/__tests__/cpcbAvailabilityPb.test.ts` | Freshness & 24h Pb Rules | 8 | Fresh/delayed/stale intervals, partial pollutant handling (`officialAqi: null`), null-preserving `extractSafeAqiMetric`, and 24-hr Pb averaging enforcement. |
+| `src/lib/providers/__tests__/openMeteoProvider.test.ts` | CAMS Provider & Cache | 2 | Provider attribution listing, CO `µg/m³ → mg/m³` normalization, null Pb, and 10-min forecast cache reuse/bypass. |
+| `src/lib/providers/__tests__/waqiProvider.test.ts` | WAQI Zero-Cache & Distance | 2 | Strict `cache: 'no-store'` enforcement, US-EPA PM inversion, agency provenance, and `> 50 km` station rejection with CAMS fallback. |
+| `src/lib/geocoding/__tests__/geocoding.test.ts` | PIN & City Lookup | 2 | Valid 6-digit PIN lookup (`462023`) and explicit `coordinatesAvailable: false` return on unmapped localities. |
+| `src/lib/calculators/__tests__/cadr.test.ts` | Indoor CADR Physics | 3 | Room volume, ANSI/AHAM AC-1 sizing, 80% clean-down duration, adequacy test, and `CADR_INPUT_BOUNDS` / `NaN` clamping. |
+| `src/lib/calculators/__tests__/commute.test.ts` | Commute Impact Math | 2 | ARAI carbon savings, relative inhalation multipliers, and tree equivalents. |
+| `src/lib/calculators/__tests__/community.test.ts` | Neighborhood Simulation | 4 | RWA home scaling, bounds enforcement, and bilingual EN/HI WhatsApp bulletins. |
+| `src/lib/planner/__tests__/planner.test.ts` | Household Diurnal Planner | 6 | Persona A/B/C differentiation, hourly forecast vs general guidance labeling, and non-fabricated unavailability fallbacks. |
+| `src/lib/ai/__tests__/aiFallback.test.ts` | Deterministic Offline AI | 4 | Regulatory vs indicative vs provider-native field separation, play/ventilation logic, stale warnings, and zero fabricated clean-air defaults. |
+| `src/lib/ai/__tests__/aiGeminiService.test.ts` | GenAI SDK & Chat Cache | 4 | Missing key fallback, 503 failover fallback, WAQI wording checks, and SHA-256 `chatCache` invalidation on telemetry updates. |
+| `src/lib/security/__tests__/rateLimit.test.ts` | Security & Injection Guard | 6 | Sliding-window HTTP 429 enforcement, trusted proxy / rightmost `x-forwarded-for` extraction, and prompt-injection filtering. |
+| `src/app/api/__tests__/aqiGeocodeHealth.test.ts` | Health, AQI & Geocode HTTP | 4 | `/api/health` readiness, `/api/aqi` validation/headers/CAMS response, and `/api/geocode` city/PIN queries. |
+| `src/app/api/__tests__/chatRouteValidation.test.ts` | Chat API Defense & Cache | 4 | Server telemetry fetch, `X-Cache: MISS/HIT`, provider outages, spoofed `aqData` rejection (`400`), `16 KB` limit (`413`), rate limits (`429`). |
+| `src/components/__tests__/aqiWidgets.test.tsx` | UI Landmarks & Widgets | 6 | `.sr-only` SVG twins, `HourlyTrendCard`, `AqiHeroCard`, `Header`/`Footer` landmarks, unavailable states, and 8-pollutant/Pb matrix UI. |
+| `src/components/__tests__/workflowsUi.test.tsx` | Full Dashboard Workflows | 4 | All 6 tabs, dynamic `<html lang>` switch (`en`/`hi`), 502 error recovery, synced CADR inputs/sliders, `CommunityHub` disclosures, and commute copy. |
 
-## 2. Reproduce Locally
+## 2. V8 Code Coverage & Local Commands
+- **Overall Line / Statement Coverage (`npm run test:coverage`):** **`84.05%`** (`5841 / 6949`), with core pure modules above **`90%`** (`lib/aqi` `98.01%`, `lib/i18n` `98.3%`, `lib/calculators` `93.8%`, `lib/providers` `92.38%`, `lib/planner` `90.06%`).
+
 ```bash
-npm run lint   # Runs oxlint --deny-warnings and strict tsc --noEmit
-npm test       # Runs all 90 Vitest tests across 11 suites
-npm run build  # Compiles Next.js 15 production bundle
+npm run lint           # oxlint --deny-warnings && tsc --noEmit
+npm test               # Vitest run (71 tests / 16 suites)
+npm run test:coverage  # Vitest run with V8 coverage
+npm run build          # Next.js 15 production build
 ```

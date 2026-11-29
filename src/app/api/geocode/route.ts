@@ -1,3 +1,8 @@
+// ============================================================
+// src/app/api/geocode/route.ts
+// Indian city and 6-digit PIN geocoding HTTP endpoint with rate limits
+// ============================================================
+
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { searchLocations } from '@/lib/geocoding';

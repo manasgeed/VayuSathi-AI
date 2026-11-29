@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/layout/SidebarNav.tsx
+// Responsive desktop left rail and mobile horizontal ARIA tablist navigation
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

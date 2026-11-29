@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/PurifierCadrControl.tsx
+// Bounded commercial air purifier CADR input and slider control
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

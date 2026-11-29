@@ -1,13 +1,19 @@
-﻿'use client';
+﻿// ============================================================
+// src/components/chat/GeminiChat.tsx
+// Interactive server-grounded Gemini AI assistant interface
+// ============================================================
 
-import React, { useState } from 'react';
-import { AirQualityData } from '@/lib/aqi/types';
+'use client';
+
+import React, { memo, useState } from 'react';
+import { AirQualityData, CpcbCategory } from '@/lib/aqi/types';
 import { extractSafeAqiMetric } from '@/lib/aqi/cpcb';
 import { HouseholdProfile } from '@/lib/store/household';
 import { ChatMessage, AiAssistantResponse } from '@/lib/ai/types';
 import { Language, Translations } from '@/lib/i18n';
-import { Bot, Loader2, Send, Sparkles } from 'lucide-react';
+import { Loader2, Send } from 'lucide-react';
 import { ChatMessageCard } from './ChatMessageCard';
+import { ChatHeaderBar } from './ChatHeaderBar';
 
 interface GeminiChatProps {
   aqData: AirQualityData;
@@ -16,14 +22,14 @@ interface GeminiChatProps {
   t: Translations;
 }
 
-/**
- * Interactive server-grounded Gemini AI assistant interface with quick evaluation prompts.
- */
-export const GeminiChat: React.FC<GeminiChatProps> = ({ aqData, profile, lang, t }) => {
-  const safeMetric = extractSafeAqiMetric(aqData);
-  const currentAqi = safeMetric.aqi;
-  const currentCat = safeMetric.category;
-
+function createWelcomeMessage(
+  aqData: AirQualityData,
+  profile: HouseholdProfile,
+  lang: Language,
+  currentAqi: number | null,
+  currentCat: CpcbCategory | null,
+  isOfficial: boolean
+): ChatMessage {
   const statusLabel =
     aqData.dataType === 'ground-station-observation'
       ? `ground station telemetry (${aqData.stationName})`
@@ -31,88 +37,89 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({ aqData, profile, lang, t
       ? `Copernicus CAMS Global forecast (${aqData.locationName})`
       : `unavailable environmental status (${aqData.locationName})`;
 
-  const summaryBadgeText =
+  const summaryBadge =
     currentAqi !== null && currentCat !== null
-      ? safeMetric.isOfficial
+      ? isOfficial
         ? `Official CPCB NAQI: ${currentAqi} - ${currentCat}`
         : `Indicative Estimate: ${currentAqi} - ${currentCat}`
       : `Telemetry Unavailable (${aqData.freshnessStatus})`;
 
-  const welcomeMessage: ChatMessage = {
+  return {
     id: 'welcome-msg',
     sender: 'assistant',
     content:
       lang === 'hi'
-        ? `नमस्ते! मैं वायुसाथी AI हूँ। मैंने ${aqData.locationName} की जानकारी (${statusLabel}, ${summaryBadgeText}) और ${profile.name} की पारिवारिक प्रोफ़ाइल के साथ सिंक किया है। आज मैं आपकी कैसे मदद कर सकता हूँ?`
-        : `Namaste! I am VayuSathi AI. I have synchronized with ${statusLabel} (${summaryBadgeText}) and your household profile for ${profile.name}. How can I assist your family today?`,
+        ? `नमस्ते! मैं वायुसाथी AI हूँ। मैंने ${aqData.locationName} की जानकारी (${statusLabel}, ${summaryBadge}) और ${profile.name} की पारिवारिक प्रोफ़ाइल के साथ सिंक किया है। आज मैं आपकी कैसे मदद कर सकता हूँ?`
+        : `Namaste! I am VayuSathi AI. I have synchronized with ${statusLabel} (${summaryBadge}) and your household profile for ${profile.name}. How can I assist your family today?`,
     timestamp: 'Live Context',
   };
+}
+
+async function postGroundedChatQuery(
+  query: string,
+  aqData: AirQualityData,
+  profile: HouseholdProfile
+): Promise<AiAssistantResponse> {
+  const locationPayload =
+    profile.location.coordinatesAvailable !== false
+      ? {
+          location: {
+            latitude: profile.location.latitude,
+            longitude: profile.location.longitude,
+            locationName:
+              aqData.locationName || profile.location.displayName || profile.location.name,
+          },
+        }
+      : {};
+
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, profile, ...locationPayload }),
+  });
+  const json = (await res.json()) as { success?: boolean; data?: AiAssistantResponse; error?: string };
+  if (!json.success || !json.data) throw new Error(json.error || 'Failed to get response');
+  return json.data;
+}
+
+/**
+ * Interactive server-grounded Gemini AI assistant interface with quick evaluation prompts.
+ */
+export const GeminiChat: React.FC<GeminiChatProps> = memo(function GeminiChat({ aqData, profile, lang, t }) {
+  const safeMetric = extractSafeAqiMetric(aqData);
+  const welcomeMessage = createWelcomeMessage(
+    aqData,
+    profile,
+    lang,
+    safeMetric.aqi,
+    safeMetric.category,
+    safeMetric.isOfficial
+  );
 
   const [conversation, setConversation] = useState<ChatMessage[]>([]);
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const displayMessages: ChatMessage[] = [welcomeMessage, ...conversation];
-
   const handleSend = async (queryToSend?: string) => {
     const text = (queryToSend || inputQuery).trim();
     if (!text || isLoading) return;
+    const nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      content: text,
-      timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setConversation((prev) => [...prev, userMsg]);
+    setConversation((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', content: text, timestamp: nowTime }]);
     setInputQuery('');
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: text,
-          profile,
-          ...(profile.location.coordinatesAvailable !== false
-            ? {
-                location: {
-                  latitude: profile.location.latitude,
-                  longitude: profile.location.longitude,
-                  locationName:
-                    aqData.locationName || profile.location.displayName || profile.location.name,
-                },
-              }
-            : {}),
-        }),
-      });
-
-      const json = (await res.json()) as { success?: boolean; data?: AiAssistantResponse; error?: string };
-      if (json.success && json.data) {
-        const assistantData = json.data;
-        const assistantMsg: ChatMessage = {
-          id: `ai-${Date.now()}`,
-          sender: 'assistant',
-          content: assistantData.answer,
-          structuredData: assistantData,
-          timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-        };
-        setConversation((prev) => [...prev, assistantMsg]);
-      } else {
-        throw new Error(json.error || 'Failed to get response');
-      }
+      const assistantData = await postGroundedChatQuery(text, aqData, profile);
+      setConversation((prev) => [
+        ...prev,
+        { id: `ai-${Date.now()}`, sender: 'assistant', content: assistantData.answer, structuredData: assistantData, timestamp: nowTime },
+      ]);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Request failed';
       setConversation((prev) => [
         ...prev,
-        {
-          id: `err-${Date.now()}`,
-          sender: 'assistant',
-          content: `I encountered an issue connecting to the AI endpoint: ${message}. Please try again.`,
-          timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-        },
+        { id: `err-${Date.now()}`, sender: 'assistant', content: `I encountered an issue connecting to the AI endpoint: ${message}. Please try again.`, timestamp: nowTime },
       ]);
     } finally {
       setIsLoading(false);
@@ -124,52 +131,18 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({ aqData, profile, lang, t
       aria-label="VayuSathi Environmental AI Assistant"
       className="atmo-card overflow-hidden flex flex-col h-[640px] sm:h-[700px] max-h-[82vh]"
     >
-      <div className="p-4 sm:px-5 bg-gradient-to-r from-[#071B2B] to-[#0D2838] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/20">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#10B981] to-[#14D4BD] flex items-center justify-center text-[#071B2B] shadow-sm shrink-0">
-            <Bot className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-extrabold flex flex-wrap items-center gap-2">
-              <span className="truncate">{t.chat.title}</span>
-              <span className="text-[10px] font-bold bg-[#14D4BD]/15 text-[#14D4BD] border border-[#14D4BD]/30 px-2.5 py-0.5 rounded-full shrink-0">
-                {aqData.dataType === 'ground-station-observation'
-                  ? 'Ground Telemetry'
-                  : aqData.dataType === 'cams-global-forecast'
-                  ? 'CAMS Forecast'
-                  : 'Telemetry Unavailable'}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-300 truncate mt-0.5 tabular-nums">
-              {aqData.locationName} (Index: {currentAqi ?? 'Unavailable'}
-              {currentCat ? ` - ${currentCat}` : ''}) • Household: {profile.name}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-3 sm:px-5 bg-[#F6FAFC] border-b border-[#DCE8EE]">
-        <div className="text-[10px] font-extrabold text-[#0D2838] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-          <Sparkles className="w-3 h-3 text-[#10B981]" />
-          Evaluator Quick-Test Prompts:
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {t.chat.suggestedQueries.map((q, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => handleSend(q)}
-              disabled={isLoading}
-              className="text-[11px] text-left font-medium bg-white hover:bg-[#ECFDF5] text-[#071B2B] hover:text-[#047857] border border-[#C8DBE4] hover:border-[#10B981] px-3 py-1.5 rounded-xl transition-all max-w-full disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ChatHeaderBar
+        aqData={aqData}
+        profile={profile}
+        currentAqi={safeMetric.aqi}
+        currentCat={safeMetric.category}
+        isLoading={isLoading}
+        onQuickPrompt={handleSend}
+        t={t}
+      />
 
       <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#F1F7F9]/60">
-        {displayMessages.map((msg) => (
+        {[welcomeMessage, ...conversation].map((msg) => (
           <ChatMessageCard key={msg.id} msg={msg} />
         ))}
 
@@ -203,4 +176,4 @@ export const GeminiChat: React.FC<GeminiChatProps> = ({ aqData, profile, lang, t
       </form>
     </section>
   );
-};
+});

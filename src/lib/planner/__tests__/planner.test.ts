@@ -1,4 +1,9 @@
-﻿import { describe, it, expect } from 'vitest';
+// ============================================================
+// src/lib/planner/__tests__/planner.test.ts
+// Unit tests for vulnerable-family planner rules & unavailable plans
+// ============================================================
+
+import { describe, it, expect } from 'vitest';
 import { generateDailyActionPlan } from '../generator';
 import { JUDGE_PERSONAS } from '../../store/household';
 import { AirQualityData } from '../../aqi/types';

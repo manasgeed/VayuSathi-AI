@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/commute/CommuteModeIcon.tsx
+// Visual icon switcher for urban transport modes
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

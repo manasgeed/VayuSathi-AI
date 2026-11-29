@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/security/rateLimit.ts
+// Bounded sliding-window rate limiter & proxy IP extraction helpers
+// ============================================================
+
 import type { NextRequest, NextResponse } from 'next/server';
 
 interface RateBucket {

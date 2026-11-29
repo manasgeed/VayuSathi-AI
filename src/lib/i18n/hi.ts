@@ -1,4 +1,9 @@
-﻿import { Translations } from './types';
+// ============================================================
+// src/lib/i18n/hi.ts
+// Hindi (Devanagari) UI copy dictionary
+// ============================================================
+
+import { Translations } from './types';
 
 export const hi: Translations = {
   appName: 'वायुसाथी AI',

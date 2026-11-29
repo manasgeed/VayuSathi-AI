@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/providers/types.ts
+// Environmental provider interface contract
+// ============================================================
+
 import { AirQualityData } from '../aqi/types';
 
 export interface IAirQualityProvider {

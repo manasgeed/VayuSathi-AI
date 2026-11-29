@@ -1,4 +1,9 @@
-﻿import { describe, it, expect } from 'vitest';
+// ============================================================
+// src/lib/calculators/__tests__/community.test.ts
+// Unit tests for illustrative RWA pledges & bilingual notice builder
+// ============================================================
+
+import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_COMMUNITY_PLEDGES,
   calculateCommunityImpact,

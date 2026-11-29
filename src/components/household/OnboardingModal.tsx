@@ -1,4 +1,9 @@
-﻿'use client';
+// ============================================================
+// src/components/household/OnboardingModal.tsx
+// Accessible household profile customization modal container
+// ============================================================
+
+'use client';
 
 import React from 'react';
 import { HouseholdProfile } from '@/lib/store/household';

@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/CadrResultsGrid.tsx
+// Computed room area, volume, required CADR, ACH adequacy & 80% drawdown grid
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';

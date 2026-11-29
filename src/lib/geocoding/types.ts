@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/geocoding/types.ts
+// Geocoding location result interface with strict coordinate availability flag
+// ============================================================
+
 export interface GeocodeLocation {
   id: string;
   name: string;

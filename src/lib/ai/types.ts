@@ -1,3 +1,8 @@
+// ============================================================
+// src/lib/ai/types.ts
+// Canonical Zod-validated AI response schemas separating official vs indicative AQI
+// ============================================================
+
 import { z } from 'zod';
 import { AirQualityData } from '../aqi/types';
 import { extractSafeAqiMetric } from '../aqi/cpcb';

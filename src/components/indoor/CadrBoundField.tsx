@@ -1,3 +1,8 @@
+// ============================================================
+// src/components/indoor/CadrBoundField.tsx
+// Synchronized bounded numeric input and slider control with inline role=alert
+// ============================================================
+
 'use client';
 
 import React, { memo } from 'react';
